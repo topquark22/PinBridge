@@ -76,7 +76,7 @@ A major revision denotes an incompatible contract change; a minor revision may a
 
 Each private service defines its CBOR requests, responses and errors in a documented contract using [CDDL (RFC 8610)](https://www.rfc-editor.org/rfc/rfc8610.html). Host-side adapters may ship schemas with their source or packages. The microcontroller need not store schema files or parse CDDL at runtime. Runtime group discovery identifies the interface; full schema discovery or transfer is a future extension.
 
-Contracts must specify supported read/write operations, argument types and bounds, units, result types, error handling and side effects. Binary payloads use CBOR byte strings rather than text encodings. The implementation may use a lightweight bounded CBOR library; final codec selection and AVR compatibility remain to be verified.
+Contracts must specify supported read/write operations, argument types and bounds, units, result types, error handling and side effects. Binary payloads use CBOR byte strings rather than text encodings. The implementation shall use TinyCBOR as its internal bounded CBOR backend, subject to AVR qualification as described in [PLATFORMS.md](PLATFORMS.md). Service contracts and handlers shall remain independent of the particular CBOR library.
 
 ## 3. Wire interface
 
@@ -235,7 +235,7 @@ SMP framing, CRC and a logical session token do not authenticate a peer or autho
 ## 9. Decisions remaining
 
 - Exact descriptor, request-view, reply-builder and status API signatures.
-- CBOR library selection and its bounded memory, flash footprint and AVR compatibility (NanoCBOR, TinyCBOR and other small existing codecs are candidates).
+- Qualify the selected TinyCBOR backend, including the Arduino port's upstream security fixes, bounded memory, flash footprint and AVR compatibility; finalize the exact dependency revision and packaging.
 - Maximum registry size and measured SRAM/stack use on the classic Nano; use incremental discovery and fixed buffer limits.
 - Detailed RF24 and other application service contracts and CDDL schemas.
 - Service group allocation guidance for additional libraries and multiple instances.

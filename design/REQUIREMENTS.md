@@ -188,7 +188,7 @@ Subsequent portability milestones shall exercise the same applicable protocol an
 
 ## 9. Open design decisions
 
-- Verify the SMP v2 subset, CBOR codec choice, packet-size interoperability and recovery handshake, including on the AVR toolchain and with an independent host client.
+- Verify the SMP v2 subset, the selected TinyCBOR backend and its AVR compatibility, packet-size interoperability and recovery handshake, including on the AVR toolchain and with an independent host client. See [PLATFORMS.md](PLATFORMS.md) for dependency qualification.
 - Finalize the Arduino-facing transport and service registration APIs, buffer sizes and measured resource usage limits.
 - Python package/import name and serial-port and mapping configuration format.
 - Reconnection, output-state recovery and optional communication-loss watchdog policy.

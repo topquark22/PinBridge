@@ -384,14 +384,14 @@ This is an example of ownership, not a requirement to implement RF24 or SPI tran
 
 - Fixed-size request and reply storage, compatible with the board's advertised decoded SMP message capacity (initial target 128 bytes including the SMP header on Nano). Incremental Base64/CRC processing shall avoid retaining a full encoded copy of the message.
 - Compact per-pin ownership and configuration state.
-- No dynamic allocation in PinBridge initialization, parsing, CBOR processing, service registration or request processing. Use a bounded CBOR reader/writer rather than a tree of heap-allocated values.
+- No dynamic allocation in PinBridge initialization, parsing, CBOR processing, service registration or request processing. Use a bounded CBOR reader/writer rather than a tree of heap-allocated values; its internal backend shall be TinyCBOR, using the existing Arduino port as a starting point (see [PLATFORMS.md](PLATFORMS.md)). Do not expose TinyCBOR types or require its global Arduino wrapper in the public API.
 - No unbounded queues, per-request heap allocations, worker threads or background tasks.
 - No changes to global Arduino timer configuration simply to implement a PWM frequency request; version 1.0 supports standard hardware PWM duty only. A backend shall not silently substitute software PWM or change shared analogue/PWM resolution settings; it must know the effective settings and perform the protocol conversion, or reject the unsupported operation.
 - Do not use an interrupt service routine to parse commands or dispatch the public API.
 - No access to native Raspberry Pi hardware.
 - Verify bounded servicing on native USB as well as UART-backed serial. Cooperative Arduino cores (including ESP8266) must retain adequate time for their background processing; do not introduce busy-waits or architecture-specific scheduling into the common parser.
 
-The provisional target is at most 512 bytes of additional static SRAM for PinBridge with its GPIO service on the classic Nano; Arduino core, stack and surrounding application are measured separately. The exact SRAM usage, private data representation, CBOR codec, parser organization and source-file layout will be determined and measured during implementation. The API must not depend on any of those details.
+The provisional target is at most 512 bytes of additional static SRAM for PinBridge with its GPIO service on the classic Nano; Arduino core, stack and surrounding application are measured separately. The exact SRAM usage, private data representation, TinyCBOR integration, parser organization and source-file layout will be determined and measured during implementation. The API must not depend on any of those details.
 
 ## 9. Error handling
 

@@ -139,17 +139,30 @@ At 115200 baud with 8N1 a 64-byte UART receive ring fills in approximately 5.5 m
 
 Use incremental SMP framing and avoid retaining a full Base64 copy of a packet. CRC validation must complete before dispatch, even when fragments are received incrementally. Use fixed storage and bounded CBOR maps rather than a dynamically allocated object tree. The controller may advertise smaller capacities on a constrained board through the published SMP parameter command, and use indexed discovery when a complete table would exceed the packet budget.
 
-Candidate CBOR libraries for evaluation, not selected dependencies:
+### 5.1 Selected CBOR backend
+
+TinyCBOR is selected for the initial PinBridge implementation. The [Arduino port by TOKITA Hiroshi](https://github.com/soburi/tinycbor) is the starting point because it is already packaged for Arduino and includes explicit AVR-GCC adaptations. The [upstream TinyCBOR project](https://github.com/intel/tinycbor) is the reference for maintained code and fixes. Both the existing port and upstream TinyCBOR use the MIT license. Reuse the C encoder/parser with caller-owned fixed buffers and bounded contexts behind PinBridge's reader/writer interface; do not require the Arduino C++ singleton wrapper or expose TinyCBOR types to registered services. Use the same backend across the initial architectures where feasible.
+
+The selection does not approve the existing port's unmodified `0.5.3-arduino2` revision for deployment. It predates [Intel security advisory INTEL-SA-01326](https://www.intel.com/content/www/us/en/security-center/advisory/intel-sa-01326.html) for uncontrolled recursion in versions before 0.6.1. Review relevant upstream changes and port or backport the necessary fixes while retaining AVR compatibility. Choose and pin a qualified revision before integration; no fork, dependency packaging or implementation has yet been performed.
+
+Qualification shall include:
+
+- Verify low-level C encoder/parser operation with the actual Arduino AVR toolchain. Measure flash, additional static SRAM and worst-case stack use rather than relying on source-derived context sizes or non-AVR measurements.
+- Use allocation-free entry points; exclude heap-allocating string duplication and unnecessary JSON/pretty-printing helpers. Use explicitly sized buffers and check all error returns, integer types/ranges, string lengths and container completion.
+- Enforce a small explicit nesting limit, including on any recursive validation or skip path. Reject malformed/truncated inputs, oversized declared lengths, duplicate or unknown keys as required by each contract, and trailing data before dispatch.
+- Verify AVR's 16-bit `int` and `size_t` and its usual 32-bit `double`. Use the checked integer retrieval functions and never call binary64 APIs that assume an eight-byte native `double` on a target with a four-byte `double`; any floating-point service contract must use verified conversions or reject unsupported encodings.
+- Validate interoperability against an independent SMP client and CBOR test vectors on each target. Preserve the protocol's CBOR/CDDL semantics independently of the backend.
+
+Other CBOR libraries considered during design (not selected dependencies):
 
 | Library | Reason to evaluate |
 |---|---|
 | [NanoCBOR](https://github.com/bergzand/NanoCBOR) | Targeted at constrained devices; reported small Cortex-M0+ decoder, AVR compatibility not measured here |
-| [TinyCBOR](https://intel.github.io/tinycbor/) | Encoder/decoder do not require heap allocation; Arduino port available, version/AVR compatibility to verify |
 | [Minicbor](https://minicbor.readthedocs.io/en/latest/) | Incremental streaming without dynamic allocation |
 | [zcbor](https://github.com/nordicsemi/zcbor) | Low-footprint schema-driven codec and CDDL validation/code generation |
 | [libCBOR](https://github.com/ssilverman/libCBOR) | Arduino-oriented C++ library |
 
-Evaluate actual code size, static and stack RAM, malformed-CBOR bounds, 16-bit size_t/integer behavior on AVR, flash-resident metadata handling, supported data types, current maintenance and license before selecting a dependency. Do not infer AVR performance from a Cortex benchmark.
+The alternatives remain available if TinyCBOR cannot meet the qualification requirements. Evaluate actual code size, static and stack RAM, malformed-CBOR bounds, 16-bit size_t/integer behavior on AVR, flash-resident metadata handling, supported data types, current maintenance and license before reconsidering the backend. Do not infer AVR performance from a Cortex benchmark.
 
 ## 6. Adding a platform
 
