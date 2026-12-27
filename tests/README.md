@@ -59,13 +59,6 @@ the controller adds and validates the session field. Named method handlers see
 only their arguments: the dispatcher also hides the method name and reserves
 it in method results.
 
-## Independent SMP client interoperability
-
-See [tests/smpclient/README.md](smpclient/README.md) for a PTY-based
-regression test against stock smpclient and a physical Nano smoke test.
-The native fixture exercises the real PinBridge and TinyCBOR controller,
-including the full packet-size boundary, without hardware.
-
 ## Classic Nano compilation/smoke test
 
 With the Arduino AVR board core installed and the PinBridge repository
