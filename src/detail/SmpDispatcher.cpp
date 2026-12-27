@@ -1,0 +1,77 @@
+#include "SmpDispatcher.h"
+
+#include <string.h>
+
+namespace pinbridge {
+namespace detail {
+
+CommandRoute SmpDispatcher::route(const SmpHeader& header, bool gpioEnabled) const {
+  if (header.version != 1 || (header.operation != 0 && header.operation != 2)) {
+    return {RouteKind::Unsupported, nullptr};
+  }
+  const bool read = header.operation == 0;
+  const uint8_t command = header.command;
+  switch (header.group) {
+    case 0:
+      if (command == 0 || (read && command == 6)) return {RouteKind::Os, nullptr};
+      break;
+    case 10:
+      if (read && command <= 2) return {RouteKind::Enumeration, nullptr};
+      break;
+    case 64:
+      if (gpioEnabled) {
+        if ((read && (command == 0 || command == 1 || command == 3 || command == 5))
+            || (!read && (command == 2 || command == 4 || command == 6
+                          || command == 7 || command == 8))) {
+          return {RouteKind::Gpio, nullptr};
+        }
+      }
+      break;
+    case 65:
+      if ((read && command <= 2) || (!read && command == 3)) {
+        return {RouteKind::Metadata, nullptr};
+      }
+      break;
+    default: {
+      const ServiceEntry* service = registry_.find(header.group);
+      if (service && registry_.supports(*service->descriptor, command, header.operation)) {
+        return {RouteKind::Application, service};
+      }
+      break;
+    }
+  }
+  return {RouteKind::Unsupported, nullptr};
+}
+
+uint8_t SmpDispatcher::groupCount(bool gpioEnabled) const {
+  return registry_.count() + (gpioEnabled ? 4 : 3);
+}
+
+bool SmpDispatcher::groupAt(uint16_t index, bool gpioEnabled, uint16_t& group) const {
+  if (index >= groupCount(gpioEnabled)) return false;
+  if (index == 0) group = 0;
+  else if (index == 1) group = 10;
+  else if (index == 2 && gpioEnabled) group = 64;
+  else if (index == (gpioEnabled ? 3 : 2)) group = 65;
+  else group = registry_.at(uint8_t(index - (gpioEnabled ? 4 : 3)))->descriptor->group;
+  return true;
+}
+
+void SmpSession::clear() {
+  memset(token_, 0, sizeof(token_));
+  active_ = false;
+}
+
+bool SmpSession::establish(const uint8_t* token, size_t size) {
+  if (!token || size != TokenSize) return false;
+  memcpy(token_, token, TokenSize);
+  active_ = true;
+  return true;
+}
+
+bool SmpSession::matches(const uint8_t* token, size_t size) const {
+  return active_ && token && size == TokenSize && memcmp(token_, token, TokenSize) == 0;
+}
+
+} // namespace detail
+} // namespace pinbridge
