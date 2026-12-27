@@ -9,6 +9,11 @@ enum : uint8_t {
   ServiceWrite = 2
 };
 
+struct MethodDescriptor {
+  const char* name;
+  uint8_t operations; // Exactly ServiceRead or ServiceWrite.
+};
+
 struct ServiceCommand {
   uint8_t id;
   uint8_t operations;
@@ -39,11 +44,12 @@ public:
 
 private:
   friend class PinBridge;
-  ServiceRequest(const void* map, uint8_t operation, uint8_t command)
-      : map_(map), operation_(operation), command_(command) {}
+  ServiceRequest(const void* map, uint8_t operation, uint8_t command, bool method = false)
+      : map_(map), operation_(operation), command_(command), method_(method) {}
   const void* map_;
   uint8_t operation_;
   uint8_t command_;
+  bool method_;
 };
 
 class ServiceReply {
@@ -56,8 +62,9 @@ public:
 
 private:
   friend class PinBridge;
-  explicit ServiceReply(void* writer) : writer_(writer) {}
+  explicit ServiceReply(void* writer, bool method = false) : writer_(writer), method_(method) {}
   void* writer_;
+  bool method_;
 };
 
 struct ServiceStatus {

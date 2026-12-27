@@ -47,7 +47,7 @@ public:
   bool putBytes(const char* key, const uint8_t* value, size_t size);
   bool putError(uint16_t group, uint16_t code);
   bool putGroups(const uint16_t* groups, uint8_t count);
-  bool serviceKey(const char* key);
+  bool serviceKey(const char* key, bool method = false);
   size_t finish();
   bool tooLarge() const { return error_ == CborErrorOutOfMemory; }
   bool failed() const { return error_ != CborNoError; }

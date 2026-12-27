@@ -2,6 +2,8 @@
 
 **Status:** Draft, for review before implementation.
 
+**Resource architecture revision:** The v2.0 resource contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) supersedes the physical-pin exposure, ownership/reservation, board-profile, default-mapping and GPIO-specific acceptance requirements below. Only explicitly registered, named resources and their callbacks are exposed; no direct GPIO access, automatic pin mapping or implicit cleanup is performed by PinBridge. The original pin-based requirements remain here as v1.0 design history, not requirements for v2.0.
+
 ## 1. Purpose and scope
 
 PinBridge provides communication between a host and an Arduino-compatible embedded controller, exposing explicitly registered, discoverable application services. The first reference service is remote GPIO: a Raspberry Pi can use an external microcontroller without exposing the Pi's native GPIO header to experimental circuits, modifying its enclosure, or risking damage from an overvoltage on a native GPIO pin. The classic Arduino Nano is the first reference implementation.

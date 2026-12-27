@@ -1,25 +1,25 @@
 # PinBridge — SMP Protocol Profile
 
-**Status:** Draft, for review before implementation.
+**Status:** Interface v2.0 implemented; native tests pass, classic Nano build and hardware qualification pending.
 
-**PinBridge interface release:** 1.0 (proposed)
+**PinBridge interface release:** 2.0 (private service contracts; library release 0.2.0)
 
-This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. It replaces the earlier proposed ASCII serial protocol; no legacy compatibility is required because the earlier protocol was never implemented.
+This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. This revision supersedes the implemented v1.0 physical-pin GPIO contract with an explicitly registered, callback-based resource contract. It is an incompatible change to the private GPIO and metadata interfaces, not to SMP itself. A host must check the private service versions before using this interface; the former physical-pin contract is not implemented by this revision.
 
 PinBridge adopts the [MCUmgr Simple Management Protocol (SMP)](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_protocol.html), the [SMP transport specification](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_transport.html), [CBOR (RFC 8949)](https://www.rfc-editor.org/rfc/rfc8949.html) and [CDDL (RFC 8610)](https://www.rfc-editor.org/rfc/rfc8610.html). These specifications are authoritative for the envelope, standard commands, transport and data encoding. This document defines the supported subset and proposed PinBridge-specific services, not a new wire protocol.
 
 ## 1. Design principles
 
 - Keep the implementation small enough for a classic ATmega328P Nano; no full MCUmgr stack, RTOS or dynamic allocation is required.
-- Treat GPIO as one of several discoverable, independently versioned services.
-- Keep the protocol independent of MCU architecture, native serial classes and Raspberry Pi BCM/BOARD numbering.
+- Treat GPIO as one of several discoverable, independently versioned services. A sketch may also register individually named application methods, independently of GPIO or custom SMP groups. Only resources and application methods explicitly registered by the sketch are exposed; PinBridge performs no direct GPIO access.
+- Keep the protocol independent of MCU architecture, native Arduino pin numbers, native serial classes and Raspberry Pi BCM/BOARD numbering.
 - Use standard SMP framing, transaction correlation and errors. Use bounded CBOR maps for PinBridge service requests and responses.
-- Support one outstanding request at a time. Validate the complete message, command, parameters, session, capability and current state before performing a mutation.
+- Support one outstanding request at a time. Validate the complete message, command, parameters, session and declared capabilities before dispatch. The registered provider validates any application-specific state before performing a mutation.
 - Keep hardware timing on the controller. A serial round trip is not a real-time GPIO operation.
 
 ## 2. Serial transport and framing
 
-Version 1.0 uses the documented SMP UART/serial (console-framed) transport over USB, either through an external USB-to-UART bridge or native USB CDC.
+Version 2.0 retains the documented SMP UART/serial (console-framed) transport over USB, either through an external USB-to-UART bridge or native USB CDC.
 
 | Parameter | Initial value |
 |---|---|
@@ -74,12 +74,13 @@ For PinBridge-owned groups, reject missing, duplicate, incorrectly typed, out-of
 |---:|---|
 | 0 | Standard SMP OS management subset |
 | 10 | Standard SMP enumeration subset |
-| 64 | PinBridge GPIO service v1 |
-| 65 | PinBridge device/profile/session and service metadata v1 |
-| 66–255 | Reserved for future PinBridge-defined service contracts |
+| 64 | PinBridge GPIO resource service v2 |
+| 65 | PinBridge device/session and service metadata v2 |
+| 66 | PinBridge named application method service v1 |
+| 67–255 | Reserved for future PinBridge-defined service contracts |
 | 256–65535 | Application/library-defined groups (local allocation) |
 
-Only registered groups are exposed. Groups 64 and above are the SMP application-specific range; these assignments are proposed PinBridge project conventions, not globally allocated SMP group IDs. A library's stable contract identity and interface version are distinct from its numeric group assigned on a device. The sketch must prevent collisions when it composes multiple libraries. See [EXTENSIONS.md](EXTENSIONS.md).
+Only registered groups are exposed. Group 64 is present only if at least one GPIO resource has been registered by the sketch; group 66 is present only if at least one application method has been registered; group 65 remains available even when neither kind of registration exists. Groups 64 and above are the SMP application-specific range; these assignments are proposed PinBridge project conventions, not globally allocated SMP group IDs. A library's stable contract identity and interface version are distinct from its numeric group assigned on a device. The sketch must prevent collisions when it composes multiple libraries. See [EXTENSIONS.md](EXTENSIONS.md).
 
 ## 4. Startup, discovery and synchronization
 
@@ -106,14 +107,16 @@ Read commands discover a device and its service contracts. Write command 3 estab
 
 | ID | Operation | Request map | Success response map |
 |---:|---|---|---|
-| 0 | read | `{}` | `{"profile":"AVR_NANO","rev":1,"arch":"AVR","lib":"1.0.0"}` |
+| 0 | read | `{}` | `{"arch":"AVR","lib":"0.2.0"}` |
 | 1 | read | `{}` | `{"app":"PinBridge","appver":"1.0.0"}` |
-| 2 | read | `{"group":64}` | `{"name":"org.pinbridge.gpio","major":1,"minor":0}` |
+| 2 | read | `{"group":64}` | `{"name":"org.pinbridge.gpio","major":2,"minor":0}` |
 | 3 | write | `{"sid": h'0123456789ABCDEF'}` | `{"sid": h'0123456789ABCDEF'}` |
 
 The group metadata command returns a stable private service contract name and independent interface version for the specified registered private group. Standard groups use the published SMP contracts; no private version identity is invented for them. Unknown groups produce an explicit error.
 
-The profile identifier and revision identify a documented board pin layout and capability contract, not a unique physical device or authenticated identity. Profile IDs and revisions are defined in [PLATFORMS.md](PLATFORMS.md). A profile revision changes when its logical pin identifiers, baseline capabilities or permanent reservations change. Dynamic sketch reservations are reported separately. An unrecognized profile may still expose a compatible application service, but RPi.GPIO emulation requires a verified host mapping.
+The metadata contract is `org.pinbridge.metadata`, version 2.0. Command 2 retains its existing request and response shape, including when queried for group 65 itself. The host checks that contract before reading device information or establishing a session. Group 64 retains the identity `org.pinbridge.gpio`, but requires major version 2. There is no automatic translation from the v1 numeric pin contract to v2 named resources.
+
+Device information provides the architecture (`arch`, informational only) and library version. No board profile, profile revision, pin table, physical pin count or native pin numbers are part of the resource contract. The architecture string may be "unknown" where the build does not provide a recognized architecture. The sketch's application identity and version, together with resource names and capabilities, describe the interface relevant to a host. None of these fields identifies or authenticates a unique physical device.
 
 The `lib` version identifies the PinBridge library release. The application name/version are declared by the sketch. These are separate from the encoded SMP version and private service major/minor versions. A major-version mismatch shall be rejected unless explicitly supported. A host accepting a newer minor version shall use only its known compatible command and field semantics.
 
@@ -128,8 +131,6 @@ short-text = tstr .size (1..24)
 service-name = tstr .size (1..40)
 
 device-info = {
-  "profile": short-text,
-  "rev": 1..65535,
   "arch": short-text,
   "lib": short-text
 }
@@ -146,7 +147,7 @@ service-info = {
 session = {"sid": session-id}
 ```
 
-Contract names should use a project-controlled namespace (for example reverse DNS) and are stable across group assignments. The lengths above are UTF-8 byte limits; the profile and contract identifiers use ASCII. Payloads must fit the advertised packet capacity; none is an unbounded descriptor.
+Contract names should use a project-controlled namespace (for example reverse DNS) and are stable across group assignments. The lengths above are UTF-8 byte limits; the architecture and contract identifiers use ASCII. Payloads must fit the advertised packet capacity; none is an unbounded descriptor.
 
 ### 4.3 Session establishment and reset detection
 
@@ -156,167 +157,201 @@ The host shall:
 
 1. Open and configure the serial connection, allowing for bootloader delay, DTR-induced reset or native USB reenumeration.
 2. Discard stale input and incomplete framing state, and perform a standard echo with a fresh host-generated random 16-hex-digit string. Only an exact echo with matching SMP header fields completes this synchronization. On reconnect, wait out or reset any partial-fragment assembly as specified in Section 2.
-3. Read communication parameters and enumerate supported groups. Query device/application and required service metadata and verify versions and mappings.
+3. Read communication parameters and enumerate supported groups. Query group 65 contract metadata first and verify its version, then read device/application information and check the identities and versions of the required private services.
 4. Establish a fresh host-generated eight-byte logical session token using group 65 command 3 (distinct from the echo string). Verify its echoed value.
-5. Discover the GPIO pin descriptors, if the GPIO service is needed, and explicitly configure the desired pins. Application service discovery does not require a GPIO mapping.
+5. Discover the registered resource descriptors if group 64 is needed. Validate required names and capabilities against the application contract or an explicit host mapping. Issue MODE only for resources requiring and supporting it; fixed-function resources can be used immediately. Discover the registered methods if group 66 is needed, after checking its contract version and the sketch application identity/version. Application method and service discovery do not require a GPIO mapping.
 
-The controller stores the current session token in RAM; no active token exists after startup or a reset. A successful session establishment replaces the previous token without claiming, releasing or restoring GPIO outputs or resetting application services. Only one logical host session is supported. All GPIO group requests and custom application group requests carry that token in their CBOR map as `sid`. A valid request with an absent or stale token is rejected without dispatching the operation (see Section 8). Successful private stateful replies echo `sid`; the host verifies it as well as the SMP header. Standard SMP management queries continue to use their published maps.
+The controller stores the current session token in RAM; no active token exists after startup or a reset. A successful session establishment replaces the previous token without executing any resource or method callbacks or resetting application services. Only one logical host session is supported. All GPIO, named method and custom application group requests carry that token in their CBOR map as `sid`. A valid request with an absent or stale token is rejected without dispatching the operation (see Section 8). Successful private stateful replies echo `sid`; the host verifies it as well as the SMP header. Standard SMP management queries continue to use their published maps.
 
 This is a reset/stale-session detection aid, not an authentication, authorization or replay-protection mechanism. In particular a peer able to send a session-establishment command can replace the token. The serial connection must be under the local host's control. Wireless transports require a separate security/session design.
 
-The next stateful request after reset cannot execute until the host explicitly establishes a new session. The host may not detect a reset at the instant it occurs on UART-backed boards; it shall invalidate cached state on token failure, disconnection or a suspected reset. Recovery never implies that previously configured outputs remain active.
+The next stateful request after reset cannot execute until the host explicitly establishes a new session. The host may not detect a reset at the instant it occurs on UART-backed boards; it shall invalidate cached resource/method descriptors and state on token failure, disconnection or a suspected reset. Recovery never implies that the application or its resources have retained their previous state.
 
-## 5. Pin identifiers and capabilities
+### 4.4 Named application methods (group 66, interface v1.0)
 
-Logical numeric identifiers are unsigned 16-bit values defined by the active board profile. They do not have to equal native Arduino numeric constants. Every physical pin has exactly one logical identifier even if the Arduino core provides multiple labels or aliases. [PLATFORMS.md](PLATFORMS.md) documents the initial profiles; there is no universal D0 assignment across boards.
+The optional `org.pinbridge.methods` service provides discovery and invocation of individual sketch-defined methods via their names. It requires no custom SMP group or command ID per method and is independent of GPIO resources. Application-specific SMP groups remain available for richer, separately versioned service contracts. See [EXTENSIONS.md](EXTENSIONS.md) for the callback API and execution contract.
 
-The controller exposes recognized pins, including recognized reserved pins, through bounded individual pin descriptors. The host must not infer availability from the number of pins, their index, their label or another profile. A reserved pin is unavailable to every remote GPIO operation even if hardware capability bits are set. Reserved flash/boot or other internal resources may be omitted entirely if they are not legitimate GPIO identifiers for that profile.
+A method name follows the same 1–24 ASCII byte syntax as resource names (Section 5), but occupies a separate namespace. A registration declares one invocation operation: SMP read for an operation without application-observable side effects, or SMP write for an operation that may mutate state. The sketch must explicitly declare the supported operation. Method names, order and declared operations are immutable while the server is active. Each registered name has exactly one handler. Discovery does not execute handlers.
+
+| ID | Name | SMP operation | Additional request fields | Additional success fields |
+|---:|---|---|---|---|
+| 0 | METHOD_COUNT | read | none | `count` |
+| 1 | METHOD_INFO | read | `index` | `name`, `ops` |
+| 2 | CALL | read or write, as declared | `method`, application argument fields | application result fields |
+
+All requests and successful responses include the usual `sid` field. Count and index have the same bounds and enumeration semantics as GPIO discovery: one descriptor per request, zero-based registration order, no implicit method discovery outside the registry. The `ops` mask is 1 for read or 2 for write; other values are reserved. A host checks the application identity/version and method-specific contract in addition to the group 66 version. Discovery exposes names and operations, not argument or result schemas; those are documented by the sketch.
+
+For CALL, the `method` text key identifies the method, and additional top-level map entries carry named arguments. This reuses the flat bounded CBOR maps and typed request/reply helpers of the application service API. The request view given to the named method handler contains only the argument fields, excluding `sid` and `method`. Successful results contain `sid` plus any result fields written by the handler; no result fields are required for a void method. The keys `sid`, `method`, `rc` and `err` are reserved for protocol use and must not be exposed as method arguments or results. The dispatcher validates the entire bounded map, session, method name, existence and declared operation before dispatch; the method handler validates its documented argument types, keys, ranges and application state before invoking application code. Unknown methods and disallowed operations execute no handler. No remote code, pointer or C++ symbol lookup is permitted.
+
+```cddl
+method-name = tstr .size (1..24)
+method-count-response = {"sid": session-id, "count": 0..65535}
+method-info-request = {"sid": session-id, "index": 0..65535}
+method-info-response = {
+  "sid": session-id,
+  "name": method-name,
+  "ops": 1 / 2
+}
+method-value = int / bool / tstr / bstr
+method-call-request = {
+  "sid": session-id,
+  "method": method-name,
+  * tstr => method-value
+}
+method-call-response = {
+  "sid": session-id,
+  * tstr => method-value
+}
+```
+
+The additional map entries must obey the reserved-key rule, duplicate-key rejection, documented method schema and packet bounds. The initial implementation accepts at most 16 total map entries (up to 14 method arguments or 15 result fields, including the common envelope fields) with printable non-space ASCII keys of 1–24 bytes. The initial typed API supports integer, Boolean, bounded text and byte-string values; more complex argument/result types require an explicitly designed extension, not automatic native C++ serialization. METHOD_COUNT uses the session map.
+
+Example CALL (2/write), excluding the SMP header:
+
+- Request: `{"sid":h'0123456789ABCDEF',"method":"setThreshold","value":42}`
+- Successful response: `{"sid":h'0123456789ABCDEF'}`
+
+A read method such as "getThreshold" may return `{"sid":h'0123456789ABCDEF',"value":42}`. The host never sends function addresses or numeric method indices to CALL.
+
+The group 66 error code 1 (BAD_METHOD) denotes an unknown method name or descriptor index. Codes 2–255 are reserved for PinBridge. Application-defined method errors may use codes 256–65535, with meanings documented in the method contract; the host interprets them in the context of the invoked method. Malformed request maps, a disallowed SMP operation, oversized messages and other dispatcher failures use standard SMP errors. Argument validation by the handler may return a standard invalid-argument error or a documented method-specific error; stale/missing sessions use group 65 NO_SESSION. All existing timeout, no-blind-replay, message-size and cooperative execution rules apply, including the possibility of a side effect before an application error or lost response.
+
+## 5. Resource identifiers and capabilities
+
+A GPIO resource represents an application-defined logical signal or control, not necessarily one physical pin. It may represent a raw input, a debounced button, an application variable, a calibrated sensor, an output with interlocks or a control implemented using several physical pins. The sketch decides what is exposed and how each operation behaves. No standard board pin table, implicit enumeration of hardware or default GPIO provider exists in PinBridge.
+
+Each resource has a unique case-sensitive name, a string of 1–24 ASCII bytes matching `[A-Za-z0-9][A-Za-z0-9_.-]{0,23}`. Names are stable within the sketch's declared application contract and must not be interpreted as native pin numbers. An application may explicitly choose names such as "D2", but such names have no special protocol meaning. All operation requests identify a resource by its name, never by its enumeration index.
+
+Only resources explicitly registered before `begin()` appear in the GPIO service. The name and capabilities of a registration remain immutable until the server stops. A registration supplies callbacks for exactly the supported operations and declares its supported MODE values, if any. Enumeration and capability discovery invoke no application callbacks. Unregistered resources do not exist in this service, even if corresponding hardware is present. The sketch remains responsible for coordinating aliases or shared physical hardware among its own registrations.
 
 ### 5.1 GPIO discovery (group 64)
 
 | ID | Operation | Request | Success response |
 |---:|---|---|---|
-| 0 | read | `{"sid":...}` | `{"sid":...,"count":22}` |
-| 1 | read | `{"sid":...,"index":2}` | `{"sid":...,"pin":2,"label":"D2","caps":7,"reserved":false}` |
+| 0 | read | `{"sid":...}` | `{"sid":...,"count":2}` |
+| 1 | read | `{"sid":...,"index":0}` | `{"sid":...,"name":"button","caps":1}` |
+| 1 | read | `{"sid":...,"index":1}` | `{"sid":...,"name":"led","caps":2}` |
 
-The first command returns the descriptor count, not the number of controllable pins. The second returns the descriptor at a zero-based enumeration index (not a logical pin ID). Out-of-range indices are errors. Enumeration order and logical ID assignment are stable for a profile revision; the reservation flag reflects the current state and can change if the sketch changes its reservations. The device validates current capability and reservation on every GPIO request.
+The first command returns the number of registered resources. The second returns the descriptor at a zero-based enumeration index, in registration order. Out-of-range indices are errors. Enumeration order and capability masks are stable for the active server instance. The host may cache them for the current session; it must rediscover after reconnect or session loss. There is no reserved flag or physical pin label. Resources not intended for remote access simply are not registered.
 
-Capability mask values for GPIO v1:
+Capability mask values for GPIO v2:
 
 | Bit | Value | Meaning |
 |---:|---:|---|
-| 0 | 1 | Digital input |
-| 1 | 2 | Digital output |
-| 2 | 4 | Internal pull-up (INPUT_PULLUP) |
-| 3 | 8 | Analogue input (normalized 10-bit result) |
-| 4 | 16 | Hardware PWM output (8-bit duty argument) |
+| 0 | 1 | READ (digital value) |
+| 1 | 2 | WRITE (digital value) |
+| 2 | 4 | ANALOG (normalized 10-bit value) |
+| 3 | 8 | PWM (8-bit duty) |
+| 4 | 16 | MODE INPUT |
+| 5 | 32 | MODE INPUT_PULLUP |
+| 6 | 64 | MODE OUTPUT |
+| 7 | 128 | RELEASE |
 
-All other bits are reserved; a host must not interpret them as existing capabilities. Version 1 does not expose internal pull-down, interrupt configuration, DAC output, bus transactions or software PWM, even if the hardware supports those functions. Electrical voltage limits, timer sharing and actual ADC/PWM resolution are board-specific; the capability flag guarantees only the specified protocol operation.
+All other bits are reserved; a v2.0 server sets them to zero. The bits describe the allowed callback operations and mode values, not physical pin capabilities or current state. A callback may still reject an operation because of the provider's current state. A fixed-function resource need not support MODE or RELEASE. For example, a debounced input has only READ, regardless of its underlying input configuration.
 
-The host's RPi.GPIO mapping translates BCM/BOARD numbers to discovered logical pin IDs. Firmware never interprets Pi numbering. A device with a smaller header may leave many Pi pins unmapped; do not substitute another pin.
+PyPinBridge's ordinary Arduino-facing interface uses resource names directly. An RPi.GPIO compatibility layer translates BCM/BOARD numbers using an explicit application-specific mapping to resource names and checks the discovered capabilities. No mapping is inferred from Arduino pin numbers, the architecture, registration order or the names themselves. An unmapped channel is an error. A host must not simulate successful mode changes on a fixed-function resource; any compatibility treatment of fixed-direction resources must explicitly validate their application-defined semantics without issuing unsupported commands.
 
-## 6. Pin state
+## 6. Resource state and ownership
 
-PinBridge shall track which digital pins it controls and the configured mode of each such pin.
+The sketch owns all hardware and resource state. PinBridge stores the registrations and protocol/session state only; it does not track physical pin modes, claims, pulls, output levels, PWM state or reservations. The provider initializes its hardware or application objects, coordinates access with the sketch, and enforces any application-specific mode and state restrictions.
 
-- A pin is initially unclaimed by PinBridge. Its electrical state may be determined by the microcontroller or the surrounding sketch.
-- MODE claims and configures an available digital pin. Reconfiguring a claimed pin replaces its previous mode.
-- READ, WRITE and PWM require a suitable explicit configuration. They do not implicitly claim or change a pin's direction.
-- ANALOG on a digital-capable ADC pin requires an explicit input configuration. An analogue-only pin (Nano A6/A7 or NodeMCU A0) does not require MODE.
-- RELEASE returns a claimed pin to input mode with internal pulls disabled and relinquishes it.
-- RESET releases all pins controlled by the GPIO service, not all microcontroller pins, application services or the session.
+- Discovery, registration, server startup, shutdown, reconnect, session establishment and session replacement never invoke resource callbacks or change resource state.
+- Each valid operation dispatches exactly one corresponding registered callback after the complete request, session, resource name, argument fields, capability and response size have been validated.
+- A missing callback or undeclared mode is UNSUPPORTED. There are no fallback calls to the Arduino GPIO API and no implicit MODE, WRITE, RELEASE or other provider operation.
+- A fixed-function resource may be operational without MODE. A configurable resource may require MODE before specific operations; its provider checks and reports this requirement.
+- A provider may produce a current application value rather than sampling a physical input on demand. For example, its READ callback can return the most recent stable value maintained by a debounce object in the sketch's regular loop.
+- The provider is responsible for hardware safety, timing, transitions, interlocks and any fail-safe or cleanup policy. PinBridge cannot guarantee a safe electrical state or define a universal safe state on loss of communication or power.
 
-The controller shall validate the full set of arguments, pin capabilities, reservations and current configuration before performing a requested change.
+Callbacks execute cooperatively in the sketch's call to `update()`, not in an interrupt or a background thread. See [ARDUINO_API.md](ARDUINO_API.md) for registration and callback contracts.
 
-The application shall not manipulate a pin concurrently with PinBridge unless the pin has been released. A reservation mechanism may be used to prevent the library from claiming pins required by the surrounding sketch.
-
-## 7. GPIO command reference (group 64, interface v1.0)
+## 7. GPIO command reference (group 64, interface v2.0)
 
 The command names below are descriptive, not ASCII wire tokens. All operations are addressed using the SMP group/command ID and operation field. Each request includes `sid`; each successful reply includes the same `sid`. For readability, the following table omits that common field.
 
 | ID | Name | SMP operation | Additional request fields | Additional success fields |
 |---:|---|---|---|---|
-| 0 | PIN_COUNT | read | none | `count` |
-| 1 | PIN_INFO | read | `index` | `pin`, `label`, `caps`, `reserved` |
-| 2 | MODE | write | `pin`, `mode`, optional `value` | none |
-| 3 | READ | read | `pin` | `value` |
-| 4 | WRITE | write | `pin`, `value` | none |
-| 5 | ANALOG | read | `pin` | `value` |
-| 6 | PWM | write | `pin`, `duty` | none |
-| 7 | RELEASE | write | `pin` | none |
-| 8 | RESET | write | none | none |
+| 0 | RESOURCE_COUNT | read | none | `count` |
+| 1 | RESOURCE_INFO | read | `index` | `name`, `caps` |
+| 2 | MODE | write | `name`, `mode`, optional `value` | none |
+| 3 | READ | read | `name` | `value` |
+| 4 | WRITE | write | `name`, `value` | none |
+| 5 | ANALOG | read | `name` | `value` |
+| 6 | PWM | write | `name`, `duty` | none |
+| 7 | RELEASE | write | `name` | none |
+| 8 | Reserved (former RESET) | — | — | — |
 
-The field `mode` is a numeric enum: 0 = INPUT, 1 = INPUT_PULLUP, 2 = OUTPUT. Digital values are integer 0 or 1, not arbitrary truthy values. No negative, floating-point or out-of-range numeric argument is accepted.
+The field `mode` is a numeric enum: 0 = INPUT, 1 = INPUT_PULLUP, 2 = OUTPUT. Digital values are integer 0 or 1, not arbitrary truthy values. No negative, floating-point or out-of-range numeric argument is accepted. The legacy `pin` key is not valid for any v2 request.
 
 ### 7.1 MODE
 
-Configure an available digital-capable pin.
+Ask a resource's explicitly registered configuration callback to select a supported logical mode.
 
 | Mode | Meaning |
 |---|---|
-| INPUT | High-impedance input, internal pulls disabled as far as hardware permits. |
-| INPUT_PULLUP | Input with internal pull-up enabled. |
-| OUTPUT | Digital output with an explicit initial value; defaults to 0. |
+| INPUT | Input; where backed by a configurable physical pin, disable internal pulls. |
+| INPUT_PULLUP | Input with pull-up semantics. |
+| OUTPUT | Output with an explicit initial logical value; defaults to 0. |
 
-The optional initial value is allowed only for OUTPUT and must be 0 or 1. The controller shall prepare the requested initial output level before enabling output drive where supported by the hardware, minimizing avoidable transitions. Absolute glitch-free operation is not guaranteed, particularly when replacing a previous pin mode.
-
-MODE replaces any previous mode and stops any PWM previously generated by PinBridge on that pin. Repeated MODE OUTPUT without an initial value sets the output low again. INPUT_PULLUP on an unsupported pin returns a group-specific unsupported error. There is no INPUT_PULLDOWN mode in version 1.0.
+The optional initial value is allowed only for OUTPUT and must be 0 or 1. A provider advertising these modes must implement their specified semantics. It is responsible for validating state, preparing output levels before enabling hardware output drive when feasible, and coordinating any existing PWM or other activity. PinBridge does not change a resource's state itself or guarantee glitch-free electrical transitions. There is no INPUT_PULLDOWN mode in v2.0.
 
 ### 7.2 READ
 
-Read an explicitly configured digital pin. The pin may be an input, an input with internal pull-up, or a digital output not currently generating PWM. Return the sampled digital level as 0 or 1, not a cached copy of the last WRITE command.
-
-READ on a pin currently generating PWM returns WRONG_MODE rather than interfering with the PWM signal.
+Return the registered READ callback's digital result as 0 or 1. Its meaning is defined by the application resource: it may represent the sampled input, a filtered/debounced signal, or a logical application state. A provider may reject READ in an unsuitable mode, including an active PWM state if relevant. READ shall not implicitly change a resource's mode or disturb its output waveform.
 
 ### 7.3 WRITE
 
-Set a pin already configured as OUTPUT to a digital level. WRITE cancels any PWM generated by PinBridge on that pin and leaves it as an ordinary digital output. WRITE on an input pin is rejected; it shall not silently change the pull-up resistor or pin direction.
+Pass the requested logical level to the registered WRITE callback. The provider decides how to apply the value, subject to the published application contract, and rejects any disallowed state or transition. A fixed output can support WRITE without supporting MODE. PinBridge does not change direction or disable PWM as a side effect.
 
 ### 7.4 ANALOG
 
-Sample an available ADC input and return an unsigned 10-bit count in the range 0–1023. On a classic Nano this is the raw ADC count. On other architectures use a known 10-bit ADC mode or normalize a known native full-scale count to 0–1023, rounding to nearest. Do not silently change shared ADC resolution or reference configuration or guess an unknown setting. No voltage conversion, averaging or calibration is performed by this command; input voltage limits and effective resolution remain board-specific.
-
-Digital-capable ADC pins must first be configured as INPUT or INPUT_PULLUP. An enabled pull-up can influence the measured voltage. An analogue-only pin may be sampled without a preceding MODE command. Sampling a digital output is rejected.
+Return an unsigned normalized value in the range 0–1023 from the registered ANALOG callback. For a raw Nano ADC provider this may be the ADC count; other providers may normalize a known native range, filter or calibrate the value. The application defines its meaning and full-scale range. PinBridge does not perform ADC conversions, change reference or resolution settings or convert the value to voltage. The provider enforces any mode and sampling constraints.
 
 ### 7.5 PWM
 
-Set hardware PWM duty cycle on a PWM-capable pin already configured as OUTPUT. The duty argument is an unsigned 8-bit value in the range 0–255.
+Pass a logical 8-bit duty value to the registered PWM callback. A value of 0 denotes zero active duty, 255 denotes full active duty, and 1–254 represents the corresponding fraction of full duty. Electrical polarity, frequency, timing, native resolution and implementation are provider responsibilities. The command does not accept a frequency argument.
 
-| Duty | Behaviour |
-|---:|---|
-| 0 | Constant low; PWM inactive. |
-| 1–254 | Hardware PWM at the board's standard frequency for that pin. |
-| 255 | Constant high; PWM inactive. |
-
-The exact frequency and native resolution depend on the hardware and timer configuration; the backend translates the 8-bit duty to the supported hardware range without silently changing global timer or resolution settings. The command does not accept a frequency argument and shall not reconfigure timer prescalers or waveform modes merely to satisfy an arbitrary frequency request.
-
-Hardware PWM continues without additional host commands until changed, released, or interrupted by a controller reset or power loss. A non-hardware-PWM-capable pin returns UNSUPPORTED for every duty, including 0 and 255. Software PWM is not silently substituted; ESP8266 therefore rejects PWM in v1.0.
+PinBridge does not generate PWM, configure timers, call `analogWrite()`, normalize hardware timer values or substitute another output operation. A provider may use hardware PWM, application-managed PWM or another mechanism meeting its published contract. The effect persists according to that contract; the host need not continuously resend the duty value merely to implement PWM timing.
 
 ### 7.6 RELEASE
 
-Release one available digital pin. If claimed, stop its PWM, disable output drive and internal pulls, and relinquish ownership. An already unclaimed available digital pin returns success without changing its hardware state.
+Invoke a resource's optional RELEASE callback. The application contract defines cleanup, any state transition and whether multiple RELEASE requests are idempotent. RELEASE does not remove the registration. A provider may require MODE again before a subsequent operation.
 
-This permits per-pin cleanup without resetting unrelated pins. It is not applicable to analogue-only pins since their reads do not create a persistent GPIO mode.
+There is no implicit electrical state associated with RELEASE: it is not necessarily a high-impedance input or a low output. A resource without RELEASE returns UNSUPPORTED. The host obtains individual acknowledgements for any requested cleanup.
 
-### 7.7 RESET
+### 7.7 Former RESET command
 
-Release every digital pin currently controlled by the GPIO service as if RELEASE were issued for each of them. Do not change reserved or unclaimed pins, session state or application services.
-
-RESET is a logical GPIO reset, not the standard SMP OS reset command or a microcontroller restart. The host shall clear its cached pin configuration when RESET succeeds. An input state is not guaranteed to be safe for every attached circuit. External hardware must tolerate startup, release, reset and power loss.
+Command 8 is reserved and is not implemented in the v2 GPIO contract. It returns the appropriate standard unsupported command error. No command implicitly invokes all resource callbacks or resets the sketch. An application requiring coordinated shutdown or reset may expose an explicitly registered custom service with its own contract.
 
 ### 7.8 CDDL payload contracts
 
 The following schema describes the proposed private GPIO maps. The command ID selects the appropriate request/response type; no schema text is sent on the wire. Metadata and errors are specified separately.
 
 ```cddl
-pin-id = 0..65535
+resource-name = tstr .size (1..24)
 digital = 0..1
-pin-index = 0..65535
+resource-index = 0..65535
 gpio-count-response = {"sid": session-id, "count": 0..65535}
-gpio-info-request = {"sid": session-id, "index": pin-index}
+gpio-info-request = {"sid": session-id, "index": resource-index}
 gpio-info-response = {
   "sid": session-id,
-  "pin": pin-id,
-  "label": tstr .size (1..16),
-  "caps": 0..65535,
-  "reserved": bool
+  "name": resource-name,
+  "caps": 0..65535
 }
 gpio-mode-request = {
   "sid": session-id,
-  "pin": pin-id,
+  "name": resource-name,
   "mode": 0..2,
   ? "value": digital
 }
-gpio-pin-request = {"sid": session-id, "pin": pin-id}
-gpio-write-request = {"sid": session-id, "pin": pin-id, "value": digital}
-gpio-pwm-request = {"sid": session-id, "pin": pin-id, "duty": 0..255}
+gpio-resource-request = {"sid": session-id, "name": resource-name}
+gpio-write-request = {"sid": session-id, "name": resource-name, "value": digital}
+gpio-pwm-request = {"sid": session-id, "name": resource-name, "duty": 0..255}
 gpio-digital-response = {"sid": session-id, "value": digital}
 gpio-analog-response = {"sid": session-id, "value": 0..1023}
 gpio-empty-request = session
 gpio-ack = session
 ```
 
-Only MODE OUTPUT permits `value`; that conditional rule and reservation/ownership checks are additional semantic validation. PIN_COUNT and RESET use gpio-empty-request; READ, ANALOG and RELEASE use gpio-pin-request. MODE, WRITE, PWM, RELEASE and RESET use gpio-ack. GPIO pin discovery does not claim or configure pins.
+Resource names must also satisfy the ASCII syntax in Section 5. Only MODE OUTPUT permits `value`; that conditional rule, capability and provider-state checks are additional semantic validation. RESOURCE_COUNT uses gpio-empty-request; READ, ANALOG and RELEASE use gpio-resource-request. MODE, WRITE, PWM and RELEASE use gpio-ack. Discovery does not execute provider operations.
 
 ## 8. Error codes
 
@@ -326,17 +361,19 @@ Group-specific errors for the proposed GPIO contract (group 64):
 
 | Code | Symbol | Meaning |
 |---:|---|---|
-| 1 | BAD_PIN | Unrecognized logical pin identifier or descriptor index. |
-| 2 | RESERVED_PIN | Pin reserved by the profile, selected transport or application. |
-| 3 | UNSUPPORTED | Operation or mode not supported by the pin's capabilities. |
+| 1 | BAD_RESOURCE | Unrecognized resource name or descriptor index. |
+| 2 | Reserved | Former RESERVED_PIN code; not emitted in v2. |
+| 3 | UNSUPPORTED | Operation or mode not declared, or not supported by the provider. |
 | 4 | BAD_MODE | Invalid MODE enum. |
-| 5 | BAD_VALUE | Invalid field value or combination. |
-| 6 | NOT_CONFIGURED | Operation requires an explicit MODE configuration. |
-| 7 | WRONG_MODE | Pin is configured, but its current mode is unsuitable. |
+| 5 | BAD_VALUE | Invalid field value or combination, or value rejected by the provider. |
+| 6 | NOT_CONFIGURED | Provider requires explicit configuration before the operation. |
+| 7 | WRONG_MODE | Provider's current state or mode is unsuitable. |
+| 8 | FAILED | Provider operation failed or returned an invalid result/status. |
+| 9 | BUSY | Provider is temporarily unable to perform the operation. |
 
-For a private stateful command with a missing or mismatched session token, return the group 65 error code 1 (NO_SESSION), including for a GPIO or application request. For an unknown private service queried through metadata, use standard MGMT_ERR_ENOENT. A group-specific SMP v2 error has the diagnostic form `{"err":{"group":64,"rc":2}}`; the host interprets the pair, not a global numeric code. SMP envelope errors use the standard top-level `rc`.
+For a private stateful command with a missing or mismatched session token, return the group 65 error code 1 (NO_SESSION), including for a GPIO, named method or application service request. For an unknown private service queried through metadata, use standard MGMT_ERR_ENOENT. A group-specific SMP v2 error has the diagnostic form `{"err":{"group":64,"rc":3}}`; the host interprets the pair, not a global numeric code. SMP envelope errors use the standard top-level `rc`.
 
-Validate transport and header, group/operation/command, CBOR shape and session, pin validity and reservation, argument values, capability and current configuration in that order. Return only one error. GPIO validation failures leave the existing pin configuration and output state unchanged. Application failures after valid dispatch may have side effects as documented by the service; lack of a response never proves an operation did not execute.
+For GPIO requests, validate transport and header, group/operation/command, CBOR shape and session, resource name syntax and existence, argument values and declared capability, and ensure enough response capacity before dispatch. Return only one error. Invalid requests never execute a callback. The provider validates application-specific state and any further input constraints before side effects. On success, a digital or analogue read must return a value within the corresponding range; an invalid result or unknown callback status maps to FAILED. A callback failure may have side effects; a missing response never proves an operation did not execute.
 
 ## 9. Timeouts, communication failures and recovery
 
@@ -347,45 +384,46 @@ The host uses configurable timeouts (suggested initial values: 500 ms ordinary r
 - Report failure and invalidate cached state; an absent acknowledgement does not prove the mutation failed.
 - Do not send ordinary commands into an unsynchronized stream and do not automatically replay GPIO or application mutations.
 - Reestablish framing/synchronization and repeat echo, parameters, metadata, service checks and fresh session establishment. Discard mismatched response headers or tokens.
-- The application explicitly chooses whether to issue GPIO RESET and reconfigure its intended pins or otherwise recover its state.
+- Rediscover registered resource names/capabilities and method names/operations. The application explicitly chooses whether to invoke supported configuration or release callbacks or otherwise reconcile its state.
 
-Session establishment and discovery alone do not release or restore GPIO or reset application services. A successful logical GPIO RESET only releases claimed GPIO. A host must not assume a reconnect or an unsuccessful call implies a safe electrical state.
+Session establishment and discovery alone invoke no resource or method callbacks and do not reset application services. A host must not assume a reconnect or an unsuccessful call implies a safe electrical state.
 
-There is no mandatory heartbeat or communication-loss watchdog in v1.0. Pin states may persist after disconnection; reopening a serial port may independently reset the controller. A configurable output fail-safe policy is a separate design extension.
+There is no mandatory heartbeat or communication-loss watchdog in v2.0. Resource state may persist after disconnection; reopening a serial port may independently reset the controller. An application-local watchdog or fail-safe policy is the sketch's responsibility, not a built-in GPIO operation.
 
 ## 10. Illustrative application session
 
-For the Nano profile, after standard discovery and session establishment with token h'0123456789ABCDEF', the following table illustrates SMP GPIO traffic. Request maps are CBOR diagnostic notation, not wire text. All responses have the matching sequence/group/command and response operation.
+Suppose a sketch registers a fixed debounced input named "button", a fixed output named "led", an analogue resource named "level" and a configurable resource named "channel" supporting MODE, WRITE and RELEASE. After standard discovery and session establishment with token h'0123456789ABCDEF', the following table illustrates SMP GPIO traffic. Request maps are CBOR diagnostic notation, not wire text. All responses have the matching sequence/group/command and response operation.
 
 | Command | Request | Additional result |
 |---|---|---|
-| MODE (2/write) | `{"sid": h'0123456789ABCDEF', "pin":2,"mode":2,"value":0}` | none |
-| WRITE (4/write) | `{"sid": h'0123456789ABCDEF', "pin":2,"value":1}` | none |
-| MODE (2/write) | `{"sid": h'0123456789ABCDEF', "pin":4,"mode":1}` | none |
-| READ (3/read) | `{"sid": h'0123456789ABCDEF', "pin":4}` | `"value":0` |
-| ANALOG (5/read) | `{"sid": h'0123456789ABCDEF', "pin":21}` | `"value":468` |
-| RELEASE (7/write) | `{"sid": h'0123456789ABCDEF', "pin":2}` | none |
-| RESET (8/write) | `{"sid": h'0123456789ABCDEF'}` | none |
+| RESOURCE_INFO (1/read) | `{"sid": h'0123456789ABCDEF', "index":0}` | `"name":"button","caps":1` |
+| READ (3/read) | `{"sid": h'0123456789ABCDEF', "name":"button"}` | `"value":0` |
+| WRITE (4/write) | `{"sid": h'0123456789ABCDEF', "name":"led","value":1}` | none |
+| ANALOG (5/read) | `{"sid": h'0123456789ABCDEF', "name":"level"}` | `"value":468` |
+| MODE (2/write) | `{"sid": h'0123456789ABCDEF', "name":"channel","mode":2,"value":0}` | none |
+| WRITE (4/write) | `{"sid": h'0123456789ABCDEF', "name":"channel","value":1}` | none |
+| RELEASE (7/write) | `{"sid": h'0123456789ABCDEF', "name":"channel"}` | none |
 
-The response always includes the session token for successful GPIO commands. Pin 21 is A7 on the classic Nano profile. With the proposed default host mapping in REQUIREMENTS.md, BCM GPIO 17 translates to logical pin 2. The host alone performs this mapping.
+Each successful response includes the session token. No MODE is necessary for the fixed button or LED. The host does not need to know whether the button is connected to a Nano pin or derived from another application object. An explicit RPi.GPIO mapping might assign BCM GPIO 17 to "channel"; firmware never interprets the number 17.
 
 ## 11. Protocol conformance tests
 
 - Interoperate with an independently implemented SMP client (for example [smpclient](https://pypi.org/project/smpclient/)): standard echo, parameters, enumeration, fragmented messages, SMP v2 errors and private groups.
 - Compare encoded headers, CBOR maps and CRC/fragments against independent reference vectors; verify packet-size negotiation and exact maximum/minimum sizes.
-- Startup with and without reset; native USB reenumeration; version/profile mismatch; stale replies and expired sessions.
-- Split serial reads; multiple fragments; bad Base64, CRC, lengths, truncation, malformed CBOR, duplicate keys, excess nesting, unknown groups/commands, parser recovery and no hardware effect from an incomplete message.
-- All pin types, modes, reservation rules, alias handling, normalized ADC and PWM limits on each target; ESP8266 software-PWM rejection.
-- Rejected commands leaving existing output state unchanged; releasing one pin without disturbing others; GPIO RESET not touching reserved or unclaimed pins, session or services.
-- Initial output value, reconfiguration of active PWM and READ not disturbing PWM.
-- Timeout after potentially executed mutation, disconnect and unexpected reset without automatic mutation replay.
-- Register and call a minimal custom service; verify discovery, version/identity checks, collisions, bounded response size and shared transaction serialization.
-- Measure flash, static SRAM and worst-case stack usage on the classic Nano with a representative application, and test sustained cooperative servicing at 115200 baud.
+- Startup with and without reset; native USB reenumeration; reject unsupported private major versions before resource operations; stale replies and expired sessions.
+- Split serial reads; multiple fragments; bad Base64, CRC, lengths, truncation, malformed CBOR, duplicate keys, excess nesting, unknown groups/commands, parser recovery and no callback from an incomplete message.
+- Discover only registered resources, with unique names, stable order and exact capability masks. Check name syntax, 1- and 24-byte boundaries, duplicate names, unknown names, out-of-range indices and registry capacity. Omit group 64 when no resources are registered.
+- Instrument callbacks to verify that discovery, rejected commands, absent/stale sessions, unsupported MODE/RELEASE, old numeric-pin requests and former RESET never invoke a callback. Verify exactly one invocation on each valid dispatched operation and correct propagation of provider errors and result ranges.
+- Verify fixed-function reads and writes without MODE, optional mode initialization (including default output value), explicit cleanup, and normalized analogue/PWM limits. Use a debounced or otherwise processed input to verify that host polling does not control the provider's sampling schedule.
+- Verify registration, begin/end, session replacement, disconnect and reconnect never dispatch resource callbacks, and that other resources and application services remain independent.
+- Verify timeout and reconnect recovery without automatic mutation replay, explicit host mappings and no dependence on the physical board pin layout.
+- Verify named method registration, discovery, read/write classification, dispatch with zero or multiple bounded arguments and return fields, reserved-key rejection, invalid arguments and application errors. An unregistered method, stale session, unsupported operation or discovery request must not invoke application code. Group 66 is omitted when no methods are registered.
+- Exercise the Nano message-size and resource limits and the cooperative servicing budget; measure SRAM, including worst-case stack usage, with the target number of resource registrations.
 
 ## 12. Excluded from the initial profile
 
 - The obsolete ASCII protocol, full MCUmgr firmware/OS/filesystem/shell functionality, and arbitrary remote memory or register access.
-- Asynchronous notifications, subscriptions, interrupt configuration, debouncing, arbitrary PWM frequencies, software PWM and additional ADC resolutions.
+- Asynchronous notifications, subscriptions, interrupt configuration, built-in debouncing, built-in PWM generation or frequency configuration, and additional wire-level ADC resolutions. Application providers may use their own hardware or GPIOUtils to implement the registered operations.
 - Built-in SPI, I2C and RF24 transaction services; these may be registered by applications separately.
 - Concurrent outstanding requests, unbounded transfers and general runtime schema download.
 - Wireless transports, authentication, encryption and application-level retransmission or exactly-once guarantees.

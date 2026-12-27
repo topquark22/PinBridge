@@ -3,7 +3,8 @@
 #include <Arduino.h>
 #include "PinBridgeServices.h"
 #include "PinBridgeTransport.h"
-#include "detail/GpioController.h"
+#include "PinBridgeResources.h"
+#include "detail/NamedRegistry.h"
 #include "detail/SmpDispatcher.h"
 #include "detail/SmpSerial.h"
 
@@ -16,7 +17,9 @@ class CborWriter;
 
 class PinBridge {
 public:
+#ifndef PINBRIDGE_NO_DEFAULT_TRANSPORT
   PinBridge();
+#endif
   explicit PinBridge(PinBridgeTransport& transport);
 
   bool begin(unsigned long baud = 115200);
@@ -24,24 +27,19 @@ public:
   void end();
 
   bool setApplicationInfo(const char* name, const char* version);
-  bool enableGPIO(bool enabled);
+  bool registerResource(const ResourceDescriptor& descriptor, void* context = nullptr);
+  bool registerMethod(const MethodDescriptor& descriptor,
+                      ServiceHandler handler, void* context = nullptr);
   bool registerService(const ServiceDescriptor& descriptor,
                        ServiceHandler handler, void* context = nullptr);
-
-  bool reservePin(uint8_t pin);
-  bool unreservePin(uint8_t pin);
-  bool isReserved(uint8_t pin) const;
-  bool isClaimed(uint8_t pin) const;
-  bool releasePin(uint8_t pin);
-  void releaseAll();
 
   PinBridge(const PinBridge&) = delete;
   PinBridge& operator=(const PinBridge&) = delete;
 
 private:
   PinBridgeTransport& transport_;
-  pinbridge::detail::GpioBackend& backend_;
-  pinbridge::detail::GpioController gpio_;
+  pinbridge::detail::ResourceRegistry resources_;
+  pinbridge::detail::MethodRegistry methods_;
   pinbridge::detail::ServiceRegistry registry_;
   pinbridge::detail::SmpDispatcher dispatcher_;
   pinbridge::detail::SmpSession session_;
@@ -52,7 +50,6 @@ private:
   const char* appName_;
   const char* appVersion_;
   bool active_;
-  bool gpioEnabled_;
   bool updating_;
 
   void process(uint16_t size);
@@ -66,4 +63,7 @@ private:
                          pinbridge::detail::CborWriter& reply);
   ServiceStatus gpioCommand(uint8_t command, const pinbridge::detail::CborMap& request,
                             pinbridge::detail::CborWriter& reply);
+  ServiceStatus methodCommand(const pinbridge::detail::SmpHeader& header,
+                              const pinbridge::detail::CborMap& request,
+                              pinbridge::detail::CborWriter& reply);
 };

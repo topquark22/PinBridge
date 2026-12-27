@@ -174,9 +174,9 @@ bool CborWriter::key(const char* name) {
   return check(cbor_encode_text_stringz(&map_, name));
 }
 
-bool CborWriter::serviceKey(const char* name) {
+bool CborWriter::serviceKey(const char* name, bool method) {
   if (!CborMap::validKey(name) || !strcmp(name, "sid") || !strcmp(name, "rc")
-      || !strcmp(name, "err")) return invalid();
+      || !strcmp(name, "err") || (method && !strcmp(name, "method"))) return invalid();
   return !failed();
 }
 
