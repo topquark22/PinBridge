@@ -79,8 +79,9 @@ PinBridge depends on the distinct Arduino package
 based on upstream TinyCBOR v7.1. It includes the C encoder/parser
 via TinyCBOREmbedded.h; the C++ convenience singleton is not needed.
 Use the shipped default AUTO profile, which resolves to MINIMAL
-on the classic Nano. The library's default recursion bound is 8 on
-AVR. PinBridge's own request parser rejects nested argument containers
+on the classic Nano and on ESP8266 with TinyCBOR-Embedded 1.0.0.
+The library's default recursion bound is 8 on AVR and 32 on ESP8266.
+PinBridge's own request parser rejects nested argument containers
 and uses a fixed flat-map index.
 
 The dependency has its own build-time options for optional features,
@@ -119,7 +120,9 @@ At 115200 baud, 8N1, 64 wire bytes occupy roughly 5.6 ms of wire time.
 A typical AVR UART receive ring is of that order, so service update()
 frequently and avoid long blocking sections. Exact scheduling depends
 on the core, transport, callbacks and actual sketch. The byte budget
-does not guarantee a hard real-time execution bound.
+does not guarantee a hard real-time execution bound. On ESP8266, return
+regularly from loop() or yield outside update() to allow the core to
+service background work and the watchdog.
 
 See [Architecture](ARCHITECTURE.md) and [Testing](TESTING.md) for
 execution and measurement guidance.

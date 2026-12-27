@@ -28,6 +28,7 @@ Arduino package separately, then run:
 
 ```sh
 bash tests/native/run-controller.sh /path/to/TinyCBOR-Embedded
+bash tests/native/run-controller.sh /path/to/TinyCBOR-Embedded esp8266
 ```
 
 The runner stages the actual packaged dependency in a new temporary
@@ -38,7 +39,10 @@ controller and Minimal into the native test executable. It exercises
 framed wire transactions, registered GPIO and method behavior,
 metadata, sessions, custom services, invalid requests, reply
 validation and malformed-input trials. No GPIO hardware is accessed.
-The native builds can use CC/CXX environment overrides where applicable.
+The optional esp8266 target selects ESP8266 metadata, models the NodeMCU
+LED and switch pins, and tests its debug-output suppression and example
+callbacks. The native builds can use CC/CXX environment overrides
+where applicable.
 
 These scripts are intended for a host toolchain with sanitizer
 support, not the AVR compiler. A native build can catch many logic
@@ -64,7 +68,8 @@ the library source and metadata in an isolated temporary directory,
 compile with the Nano FQBN and print the build footprint. They do
 not upload and clean up the temporary files when finished. The
 basic_gpio sketch additionally requires GPIOUtils and can be verified
-directly in Arduino IDE.
+directly in Arduino IDE. For NodeMCU compilation commands, see
+[ESP8266](ESP8266.md).
 
 On Linux the default CLI executable is arduino-cli on PATH. Override
 ARDUINO_CLI with its path if necessary. The default FQBN is
@@ -96,8 +101,9 @@ cannot be used in place of arduino-cli.exe.
 ### Compile in Arduino IDE
 
 Alternatively, install both Arduino libraries in the sketchbook and
-verify the appropriate example in the IDE. Select the actual Nano
-board/core, processor and port. See [Installation](GETTING_STARTED.md).
+verify the appropriate example in the IDE. Select the actual
+board/core, processor (where applicable) and port. See
+[Installation](GETTING_STARTED.md).
 
 ## Nano foundation smoke sketch
 

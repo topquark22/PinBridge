@@ -34,6 +34,7 @@ Check out the dependency in a separate directory. Substitute its path below:
 
 ```sh
 bash tests/native/run-controller.sh /path/to/TinyCBOR-Embedded
+bash tests/native/run-controller.sh /path/to/TinyCBOR-Embedded esp8266
 ```
 
 The runner stages a temporary copy of the packaged library, selects the MINIMAL
@@ -43,8 +44,9 @@ sketch with the mock core. It checks full framed requests and replies, metadata,
 sessions, resource and named method discovery, dispatch, application callback
 errors, reserved fields, and malformed-input handling. The tests reject any
 direct GPIO call outside explicit example code. No native test
-accesses hardware. Both native runners support `CC` or `CXX` overrides
-as appropriate.
+accesses hardware. The optional esp8266 target tests architecture metadata,
+NodeMCU switch/LED handling and UART debug-output suppression. Both native
+runners support `CC` or `CXX` overrides as appropriate.
 
 The controller uses a flat map with at most 16 fields including `sid`,
 printable non-space ASCII keys of 1–24 bytes, definite byte/text strings,
@@ -85,8 +87,10 @@ bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded named_methods
 
 The default FQBN is `arduino:avr:nano:cpu=atmega328`; override the
 `FQBN` environment variable for a Nano with the old bootloader if required.
-The script prints the Arduino CLI build footprint and removes its temporary
-dependency and build directory afterwards. It does not upload. To keep the
+For NodeMCU, set `FQBN=esp8266:esp8266:nodemcuv2` on either compile
+command. See [ESP8266](../docs/ESP8266.md) for core installation and
+hardware checks. The script prints the Arduino CLI build footprint and
+removes its temporary dependency and build directory afterwards. It does not upload. To keep the
 staged dependency for a manual build or upload, stage it outside the installed
 libraries directory:
 

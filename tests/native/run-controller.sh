@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 ]]; then
-  echo "Usage: $0 TINYCBOR_EMBEDDED_SOURCE" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "Usage: $0 TINYCBOR_EMBEDDED_SOURCE [avr|esp8266]" >&2
   exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -19,8 +19,13 @@ for src in "$cbor"/*.c; do
     "${flags[@]}" -I"$cbor" -c "$src" -o "$obj"
   objects+=("$obj")
 done
+case ${2:-avr} in
+  avr) target=(-DARDUINO_AVR_NANO -D__AVR_ATmega328P__) ;;
+  esp8266) target=(-DARDUINO_ARCH_ESP8266 -DARDUINO_ESP8266_NODEMCU) ;;
+  *) echo "Unknown target: $2" >&2; exit 2 ;;
+esac
 cppflags=(-std=c++11 -Wall -Wextra -Werror -pedantic "${flags[@]}"
-  -DARDUINO_AVR_NANO -D__AVR_ATmega328P__
+  "${target[@]}"
   -I"$root/src" -I"$root/tests/native/mock" -I"$cbor")
 "${CXX:-g++}" "${cppflags[@]}" -x c++ -c "$root/examples/minimal/minimal.ino" -o "$build/minimal.o"
 "${CXX:-g++}" "${cppflags[@]}" -x c++ -c "$root/examples/named_methods/named_methods.ino" -o "$build/named_methods.o"

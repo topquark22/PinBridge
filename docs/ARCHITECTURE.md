@@ -153,8 +153,11 @@ startup, release and disconnection behavior appropriate to its hardware.
 
 ## Portability and future work
 
-The initial package declares avr and targets the classic ATmega328P
-Nano. Other architectures listed in metadata or the historical
+The package declares avr and esp8266, targeting the classic ATmega328P
+Nano and preliminary LoLin NodeMCU V3 USB-serial support. The ESP8266
+default serial adapter disables core debug output on the protocol UART.
+The example sketches own the board-dependent GPIO and LED polarity.
+Other architectures listed in metadata or the historical
 [platform design](../design/PLATFORMS.md) are not a support guarantee.
 No numeric-pin board profile is required for named resources. The
 application is responsible for platform-specific providers and

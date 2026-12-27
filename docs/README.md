@@ -3,12 +3,14 @@
 PinBridge 0.2.0 is an Arduino C++ library for exposing sketch-defined
 resources, methods and application services over USB serial using SMP v2.
 The initial hardware target is the classic Arduino Nano (ATmega328P).
+Preliminary ESP8266 USB-serial support targets LoLin NodeMCU V3.
 The sketch owns the hardware; the host sees only the interface that the
 sketch explicitly registers.
 
 ## Getting started
 
 - [Installation and first connection](GETTING_STARTED.md)
+- [ESP8266 / NodeMCU](ESP8266.md)
 - [Included example sketches](EXAMPLES.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 

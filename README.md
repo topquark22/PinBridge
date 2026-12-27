@@ -28,17 +28,20 @@ hardware and Python.
 
 ## Supported hardware
 
-The current implementation targets the **classic Arduino Nano (ATmega328P)**.
-It is designed around the Nano's 2 KiB SRAM and a maximum decoded SMP message
-size of 128 bytes (including the 8-byte SMP header). Only one transaction may
-be outstanding at a time.
+The current implementation targets the **classic Arduino Nano (ATmega328P)**
+and includes preliminary USB-serial support for the **LoLin NodeMCU V3
+(ESP8266)**. It retains the same maximum decoded SMP message size of 128
+bytes (including the 8-byte SMP header) on both architectures. Only one
+transaction may be outstanding at a time.
 
-The Seeed Studio XIAO SAMD21, XIAO MG24, and LoLin NodeMCU ESP8266
-are planned portability targets, not currently supported boards.
+ESP8266 support passes native mock tests; actual Arduino-core compilation
+and hardware validation are still pending. See [ESP8266](docs/ESP8266.md).
+The Seeed Studio XIAO SAMD21 and XIAO MG24 remain planned portability targets.
 
 ## Installation
 
-1. Install Arduino IDE and the **Arduino AVR Boards** core.
+1. Install Arduino IDE and the **Arduino AVR Boards** core for the Nano,
+   or the [ESP8266 Arduino core](docs/ESP8266.md) for NodeMCU.
 2. Install this repository as an Arduino library, either by cloning it into
    your sketchbook's `libraries/PinBridge` directory or by installing its ZIP
    using **Sketch > Include Library > Add .ZIP Library**.
@@ -49,8 +52,9 @@ are planned portability targets, not currently supported boards.
    dependency is available in Arduino Library Manager, install it manually.
    Its default AUTO configuration selects MINIMAL on the classic Nano; no
    staging script or manual CMake build is needed.
-4. Select **Arduino Nano** in the IDE, choose the processor/bootloader and
-   serial port appropriate to your board, and compile and upload the example.
+4. Select **Arduino Nano** or **NodeMCU 1.0 (ESP-12E Module)** in the IDE,
+   choose the appropriate board settings and serial port, and compile and
+   upload the example.
 
 Remove duplicate or obsolete TinyCBOR installations to prevent conflicting
 headers and symbols.
@@ -58,8 +62,9 @@ headers and symbols.
 ## Quick start
 
 The [minimal example](examples/minimal/minimal.ino) exposes a switch on D2
-and the onboard LED, using sketch-defined callbacks. For a single LED resource,
-the essential setup is:
+and the onboard LED, using sketch-defined callbacks. The complete example
+handles both Nano and NodeMCU pin numbering and LED polarity. For a single
+LED resource on the Nano, the essential setup is:
 
 ```cpp
 #include <PinBridge.h>
@@ -89,7 +94,7 @@ void loop() {
 }
 ```
 
-Connect the Nano to your host over USB and communicate at 115200 baud (8N1,
+Connect the board to your host over USB and communicate at 115200 baud (8N1,
 no flow control). Call `update()` regularly to service the protocol; it does
 not wait for a host to connect.
 
@@ -120,7 +125,8 @@ input handling, with TinyCBOR-Embedded. Physical Nano GPIO operation and
 Raspberry Pi client blink and input tests have been reported by the companion
 PyPinBridge project. A fresh Nano build after the dependency migration,
 full-controller linker footprint and worst-case stack usage remain to be
-verified.
+verified. The ESP8266-targeted native controller tests also pass; see the
+[ESP8266 validation procedure](docs/ESP8266.md) for on-device testing.
 
 See [tests/README.md](tests/README.md) for the native tests, Arduino CLI build
 scripts, and Nano smoke test.

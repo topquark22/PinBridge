@@ -31,7 +31,11 @@ int digitalRead(uint8_t pin) {
   return levels[pin];
 }
 int analogRead(uint8_t pin) {
+#if defined(ARDUINO_ARCH_ESP8266)
+  assert(exampleSetup && pin == A0);
+#else
   assert(exampleSetup && pin >= A0 && pin <= A7);
+#endif
   return 723;
 }
 void analogWrite(uint8_t pin, int duty) {
@@ -461,6 +465,8 @@ static void cborTests() {
 
 void setup();
 void loop();
+ResourceStatus readSwitch(void*, bool& value);
+ResourceStatus writeLed(void*, bool value);
 
 int main() {
   exampleSetup = true;
@@ -469,8 +475,24 @@ int main() {
   assert(Serial.baud == 115200);
   loop();
   assert(Serial.last == 0);
-  assert(mutations == 3 && modes[2] == INPUT_PULLUP && modes[LED_BUILTIN] == OUTPUT);
-  const unsigned initialMutations = mutations;
+#if defined(ARDUINO_ARCH_ESP8266)
+  const uint8_t switchPin = 4, ledOn = LOW, ledOff = HIGH;
+  assert(!Serial.debugOutput);
+#else
+  const uint8_t switchPin = 2, ledOn = HIGH, ledOff = LOW;
+#endif
+  assert(mutations == 3 && modes[switchPin] == INPUT_PULLUP && modes[LED_BUILTIN] == OUTPUT);
+  assert(levels[LED_BUILTIN] == ledOff && switchPin != LED_BUILTIN);
+  exampleSetup = true;
+  bool switchValue = false;
+  levels[switchPin] = HIGH;
+  assert(readSwitch(nullptr, switchValue) == ResourceStatus::Ok && switchValue);
+  levels[switchPin] = LOW;
+  assert(readSwitch(nullptr, switchValue) == ResourceStatus::Ok && !switchValue);
+  assert(writeLed(nullptr, true) == ResourceStatus::Ok && levels[LED_BUILTIN] == ledOn);
+  assert(writeLed(nullptr, false) == ResourceStatus::Ok && levels[LED_BUILTIN] == ledOff);
+  exampleSetup = false;
+  const unsigned initialMutations = mutations, initialReads = reads;
   cborTests();
 
   Wire wire;
@@ -540,7 +562,11 @@ int main() {
   number(exchange(bridge, wire, 0, 10, 2, empty), "group", 0);
   number(exchange(bridge, wire, 0, 10, 2, joined({0xa1}, uintField("index", 5))), "group", 256);
   response = exchange(bridge, wire, 0, 65, 0, empty);
+#if defined(ARDUINO_ARCH_ESP8266)
+  stringValue(response, "arch", "ESP8266");
+#else
   stringValue(response, "arch", "AVR");
+#endif
   stringValue(response, "lib", "0.2.0");
   CborMap device;
   assert(device.parse(response.data(), response.size()) && device.count() == 2);
@@ -755,6 +781,6 @@ int main() {
     number(exchange(resourceOnly, resourceWire, 0, 64, 3, withSid(1, buttonName)), "value", 1);
     resourceOnly.end();
   }
-  assert(mutations == initialMutations && reads == 0);
+  assert(mutations == initialMutations && reads == initialReads);
   printf("PASS: %u wire transactions and 10000 malformed-input trials\n", transactions);
 }

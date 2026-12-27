@@ -4,9 +4,10 @@
 
 ## Requirements
 
-- A classic Arduino Nano with an ATmega328P and a USB serial connection.
-- Arduino IDE with the Arduino AVR Boards core installed (or Arduino CLI
-  with that core).
+- A classic Arduino Nano with an ATmega328P or a LoLin NodeMCU V3
+  (ESP8266), with a USB serial connection.
+- Arduino IDE or Arduino CLI with the appropriate Arduino board core:
+  Arduino AVR Boards for Nano, or the ESP8266 core (see [ESP8266](ESP8266.md)).
 - PinBridge 0.2.0 and
   [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded)
   Arduino package version 1.0.0, based on upstream TinyCBOR v7.1.
@@ -16,8 +17,8 @@
 
 GPIOUtils is required only for the included Debounce example, not for
 PinBridge itself. No Raspberry Pi GPIO hardware or library is needed
-on the host. Other Arduino architectures are portability targets,
-not currently qualified PinBridge boards.
+on the host. ESP8266 support is preliminary; other Arduino architectures
+remain portability targets, not currently qualified PinBridge boards.
 
 ## Install the Arduino libraries
 
@@ -69,6 +70,9 @@ TinyCBOR-Embedded on the Nano, which selects MINIMAL.
 
 ## Upload the Minimal example
 
+The instructions below describe the Nano. For NodeMCU board selection,
+pin assignments and validation, see [ESP8266](ESP8266.md).
+
 1. Connect the Nano using a USB data cable.
 2. Open **File > Examples > PinBridge > minimal**, or open
    [minimal.ino](../examples/minimal/minimal.ino) directly.
@@ -107,7 +111,7 @@ environment instead of installing into the externally managed system
 Python. On Windows, use native Windows Python, not Cygwin Python, for
 the client. Cygwin is fine for Git and the firmware build scripts.
 
-Choose the port that actually appears for your Nano: for example COM3
+Choose the port that actually appears for your board: for example COM3
 on Windows or /dev/ttyUSB0 or /dev/ttyACM0 on Linux. The port can change
 after reconnecting the cable. From the PyPinBridge checkout:
 
@@ -115,7 +119,7 @@ after reconnecting the cable. From the PyPinBridge checkout:
 python tests/blink.py --port /dev/ttyUSB0
 ```
 
-This requests five visible blinks of the LED marked L and leaves it off
+This requests five visible blinks of the onboard LED and leaves it off
 on normal completion. Confirm the physical LED, not the power or serial
 activity LEDs. Replace the example port with the real one.
 

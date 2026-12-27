@@ -2,8 +2,9 @@
 
 [Documentation index](README.md)
 
-Each example is a complete Arduino sketch. Select the classic Nano and
-the correct processor and serial port before uploading. Only the
+Each example is a complete Arduino sketch. Select the correct board
+and serial port before uploading. For the Nano choose the appropriate
+processor; for NodeMCU see [ESP8266](ESP8266.md). Only the
 registered resources and operations are available to the host.
 
 | Sketch | Demonstrates | Additional library |
@@ -21,14 +22,16 @@ Application identity: Minimal, version 1.0.0.
 
 | Resource | Provider | Operations |
 |---|---|---|
-| switch | Nano D2, INPUT_PULLUP | Digital read |
-| led | LED_BUILTIN (Nano D13), initialized LOW | Digital write |
+| switch | Nano D2 or NodeMCU D2 (GPIO4), INPUT_PULLUP | Digital read |
+| led | LED_BUILTIN (Nano D13 or NodeMCU GPIO2), initialized off | Digital write |
 
 The sketch sets the pin modes in setup(). No MODE or RELEASE callbacks
 are registered; these resources are fixed. Connect a switch between D2
 and GND, or leave D2 unconnected for the LED test. The switch returns
 the electrical level (HIGH when released, LOW when pressed).
-The LED is writable but not readable through PinBridge.
+The LED is writable but not readable through PinBridge. A write of 1
+turns it on and 0 turns it off on either reference board; the NodeMCU
+LED is active-low.
 
 Using PyPinBridge:
 
@@ -49,11 +52,11 @@ This example uses the separate
 Install GPIOUtils in your Arduino sketchbook in addition to the
 two required libraries.
 
-The sketch constructs Debounce for Nano D2 with INPUT_PULLUP and a
-25 ms debounce interval:
+The sketch constructs Debounce for Nano D2 or NodeMCU D2 (GPIO4)
+with INPUT_PULLUP and a 25 ms debounce interval:
 
 ```cpp
-Debounce button(2, INPUT_PULLUP, 25);
+Debounce button(ButtonPin, INPUT_PULLUP, 25);
 ```
 
 button.begin() initializes the input. The sketch calls button.read()
@@ -64,13 +67,14 @@ debounce algorithm.
 
 | Resource | Provider | Operations |
 |---|---|---|
-| button | Debounced Nano D2 input | Digital read |
+| button | Debounced Nano D2 or NodeMCU D2 (GPIO4) input | Digital read |
 | led | LED_BUILTIN | Digital write |
 
 The sketch leaves the default application identity (PinBridge, 0.2.0).
 The resource name is button, not switch, and the built-in LED has no
 read, configure or release callback. The example configures the LED
-as OUTPUT but does not explicitly set an initial output level.
+as OUTPUT, initializes it off and translates logical writes to the
+board's LED polarity.
 
 ```python
 from pypinbridge import PinBridge

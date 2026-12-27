@@ -122,7 +122,7 @@ An absent private group or a standard group has no such contract and
 returns error 5. Service version components are unsigned 16-bit
 integers. Architecture is informational, not a hardware pin profile;
 current code recognizes AVR, SAMD, ESP8266, ESP32, SILABS and unknown,
-but only the classic Nano is the initial hardware target.
+with Nano and preliminary NodeMCU ESP8266 USB-serial implementations.
 
 The example sid is a CBOR byte string of eight bytes, not a hexadecimal
 text string. Command 3 replaces the active session with the supplied
