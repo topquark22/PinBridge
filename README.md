@@ -116,14 +116,21 @@ the Arduino API for the resource/method build-time capacity overrides.
 
 PinBridge is under active development. The revised architecture passes native
 framing, registry and full-controller regression tests, including malformed
-input handling. Compilation, linker footprint, worst-case stack usage and
-physical hardware integration testing of this revision on the Nano with
-PyPinBridge are still pending.
+input handling, with TinyCBOR-Embedded. Physical Nano GPIO operation and
+Raspberry Pi client blink and input tests have been reported by the companion
+PyPinBridge project. A fresh Nano build after the dependency migration,
+full-controller linker footprint and worst-case stack usage remain to be
+verified.
 
 See [tests/README.md](tests/README.md) for the native tests, Arduino CLI build
 scripts, and Nano smoke test.
 
 ## Documentation
+
+- [User and developer documentation](docs/README.md) — installation, examples,
+  Arduino API, GPIO providers, methods, services, protocol and testing.
+
+Design specifications and rationale:
 
 - [Requirements](design/REQUIREMENTS.md)
 - [Protocol specification and resource/method commands](design/PROTOCOL.md)
