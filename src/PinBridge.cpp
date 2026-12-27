@@ -18,7 +18,7 @@ constexpr uint16_t GpioGroup = 64;
 constexpr uint16_t MetadataGroup = 65;
 constexpr uint16_t NoSession = 1;
 constexpr uint8_t UpdateBudget = 64;
-const char Version[] = "0.0.2"; // Library release (private service versions remain 1.0).
+const char Version[] = "0.1.0"; // Library release (private service versions remain 1.0).
 
 NanoBackend& defaultBackend() {
   static NanoBackend backend;
