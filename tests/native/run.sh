@@ -11,5 +11,7 @@ python3 "$root/tests/native/generate_vectors.py" "$build/vectors.h"
   -DARDUINO_AVR_NANO -D__AVR_ATmega328P__ \
   -I"$root/src" -I"$root/tests/native/mock" -I"$build" \
   "$root/tests/native/test_foundation.cpp" \
-  "$root"/src/detail/*.cpp -o "$build/test_foundation"
+  "$root/src/detail/SmpHeader.cpp" "$root/src/detail/SmpSerial.cpp" \
+  "$root/src/detail/ServiceRegistry.cpp" "$root/src/detail/SmpDispatcher.cpp" \
+  "$root/src/detail/GpioController.cpp" "$root/src/detail/NanoBackend.cpp" -o "$build/test_foundation"
 "$build/test_foundation"

@@ -14,6 +14,7 @@ void digitalWrite(uint8_t pin, uint8_t value);
 int digitalRead(uint8_t pin);
 int analogRead(uint8_t pin);
 void analogWrite(uint8_t pin, int duty);
+unsigned long millis();
 
 struct HardwareSerial {
   unsigned long baud = 0;

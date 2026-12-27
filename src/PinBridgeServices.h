@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 // SMP operation masks for a command descriptor.
@@ -22,9 +23,42 @@ struct ServiceDescriptor {
   uint8_t commandCount;
 };
 
-// The typed CBOR request/reply API will be supplied by the codec layer.
-class ServiceRequest;
-class ServiceReply;
+// Views and builders are valid only during a registered handler call.
+// Borrowed text and byte strings are length-delimited, not NUL-terminated.
+class ServiceRequest {
+public:
+  uint8_t operation() const { return operation_; }
+  uint8_t command() const { return command_; }
+  uint8_t fieldCount() const;
+  bool has(const char* key) const;
+  bool getUInt(const char* key, uint64_t& value) const;
+  bool getInt(const char* key, int64_t& value) const;
+  bool getBool(const char* key, bool& value) const;
+  bool getText(const char* key, const char*& value, size_t& size) const;
+  bool getBytes(const char* key, const uint8_t*& value, size_t& size) const;
+
+private:
+  friend class PinBridge;
+  ServiceRequest(const void* map, uint8_t operation, uint8_t command)
+      : map_(map), operation_(operation), command_(command) {}
+  const void* map_;
+  uint8_t operation_;
+  uint8_t command_;
+};
+
+class ServiceReply {
+public:
+  bool putUInt(const char* key, uint64_t value);
+  bool putInt(const char* key, int64_t value);
+  bool putBool(const char* key, bool value);
+  bool putText(const char* key, const char* value, size_t size);
+  bool putBytes(const char* key, const uint8_t* value, size_t size);
+
+private:
+  friend class PinBridge;
+  explicit ServiceReply(void* writer) : writer_(writer) {}
+  void* writer_;
+};
 
 struct ServiceStatus {
   uint16_t code;
