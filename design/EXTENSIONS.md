@@ -2,6 +2,8 @@
 
 **Status:** Draft, for review before implementation.
 
+**Resource architecture revision:** Custom service registration and dispatch remain as described here. The proposed v2.0 contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) supersedes this document's built-in GPIO, board-profile/backend and pin reservation/ownership provisions. Group 64 is present only for explicitly registered named resources; application services and resource callbacks remain independent, and all hardware ownership and cleanup belong to the sketch.
+
 [REQUIREMENTS.md](REQUIREMENTS.md), [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) define PinBridge as a lightweight SMP-compatible server for discoverable embedded-controller services. [PLATFORMS.md](PLATFORMS.md) defines the board-profile and platform-backend boundaries.
 
 Version 1.0 shall be designed with this separation of responsibilities from the outset. A minimal custom service registration and dispatch mechanism is part of the initial design, but no specific sensor or radio service implementation is required for the first prototype.
