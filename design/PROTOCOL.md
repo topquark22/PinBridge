@@ -1,10 +1,10 @@
 # PinBridge — SMP Protocol Profile
 
-**Status:** Draft, for review before implementation.
+**Status:** Interface v2.0 implemented; native tests pass, classic Nano build and hardware qualification pending.
 
-**PinBridge interface release:** 2.0 (proposed; not implemented)
+**PinBridge interface release:** 2.0 (private service contracts; library release 0.2.0)
 
-This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. This revision supersedes the implemented v1.0 physical-pin GPIO contract with an explicitly registered, callback-based resource contract. It is an incompatible change to the private GPIO and metadata interfaces, not to SMP itself. The current v1.0 firmware remains unchanged until implementation of this design.
+This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. This revision supersedes the implemented v1.0 physical-pin GPIO contract with an explicitly registered, callback-based resource contract. It is an incompatible change to the private GPIO and metadata interfaces, not to SMP itself. A host must check the private service versions before using this interface; the former physical-pin contract is not implemented by this revision.
 
 PinBridge adopts the [MCUmgr Simple Management Protocol (SMP)](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_protocol.html), the [SMP transport specification](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_transport.html), [CBOR (RFC 8949)](https://www.rfc-editor.org/rfc/rfc8949.html) and [CDDL (RFC 8610)](https://www.rfc-editor.org/rfc/rfc8610.html). These specifications are authoritative for the envelope, standard commands, transport and data encoding. This document defines the supported subset and proposed PinBridge-specific services, not a new wire protocol.
 
@@ -107,7 +107,7 @@ Read commands discover a device and its service contracts. Write command 3 estab
 
 | ID | Operation | Request map | Success response map |
 |---:|---|---|---|
-| 0 | read | `{}` | `{"arch":"AVR","lib":"2.0.0"}` |
+| 0 | read | `{}` | `{"arch":"AVR","lib":"0.2.0"}` |
 | 1 | read | `{}` | `{"app":"PinBridge","appver":"1.0.0"}` |
 | 2 | read | `{"group":64}` | `{"name":"org.pinbridge.gpio","major":2,"minor":0}` |
 | 3 | write | `{"sid": h'0123456789ABCDEF'}` | `{"sid": h'0123456789ABCDEF'}` |
@@ -204,7 +204,7 @@ method-call-response = {
 }
 ```
 
-The additional map entries must obey the reserved-key rule, duplicate-key rejection, documented method schema and packet bounds. The initial typed API supports integer, Boolean, bounded text and byte-string values; more complex argument/result types require an explicitly designed extension, not automatic native C++ serialization. METHOD_COUNT uses the session map.
+The additional map entries must obey the reserved-key rule, duplicate-key rejection, documented method schema and packet bounds. The initial implementation accepts at most 16 total map entries (up to 14 method arguments or 15 result fields, including the common envelope fields) with printable non-space ASCII keys of 1–24 bytes. The initial typed API supports integer, Boolean, bounded text and byte-string values; more complex argument/result types require an explicitly designed extension, not automatic native C++ serialization. METHOD_COUNT uses the session map.
 
 Example CALL (2/write), excluding the SMP header:
 

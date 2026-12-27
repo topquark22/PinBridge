@@ -5,7 +5,7 @@
 namespace pinbridge {
 namespace detail {
 
-CommandRoute SmpDispatcher::route(const SmpHeader& header, bool gpioEnabled) const {
+CommandRoute SmpDispatcher::route(const SmpHeader& header, bool gpioEnabled, bool methodsEnabled) const {
   if (header.version != 1 || (header.operation != 0 && header.operation != 2)) {
     return {RouteKind::Unsupported, nullptr};
   }
@@ -22,7 +22,7 @@ CommandRoute SmpDispatcher::route(const SmpHeader& header, bool gpioEnabled) con
       if (gpioEnabled) {
         if ((read && (command == 0 || command == 1 || command == 3 || command == 5))
             || (!read && (command == 2 || command == 4 || command == 6
-                          || command == 7 || command == 8))) {
+                          || command == 7))) {
           return {RouteKind::Gpio, nullptr};
         }
       }
@@ -30,6 +30,11 @@ CommandRoute SmpDispatcher::route(const SmpHeader& header, bool gpioEnabled) con
     case 65:
       if ((read && command <= 2) || (!read && command == 3)) {
         return {RouteKind::Metadata, nullptr};
+      }
+      break;
+    case 66:
+      if (methodsEnabled && ((read && command <= 1) || command == 2)) {
+        return {RouteKind::Method, nullptr};
       }
       break;
     default: {
@@ -43,17 +48,28 @@ CommandRoute SmpDispatcher::route(const SmpHeader& header, bool gpioEnabled) con
   return {RouteKind::Unsupported, nullptr};
 }
 
-uint8_t SmpDispatcher::groupCount(bool gpioEnabled) const {
-  return registry_.count() + (gpioEnabled ? 4 : 3);
+uint8_t SmpDispatcher::groupCount(bool gpioEnabled, bool methodsEnabled) const {
+  return registry_.count() + 3 + (gpioEnabled ? 1 : 0) + (methodsEnabled ? 1 : 0);
 }
 
-bool SmpDispatcher::groupAt(uint16_t index, bool gpioEnabled, uint16_t& group) const {
-  if (index >= groupCount(gpioEnabled)) return false;
+bool SmpDispatcher::groupAt(uint16_t index, bool gpioEnabled, bool methodsEnabled,
+                            uint16_t& group) const {
+  if (index >= groupCount(gpioEnabled, methodsEnabled)) return false;
   if (index == 0) group = 0;
   else if (index == 1) group = 10;
-  else if (index == 2 && gpioEnabled) group = 64;
-  else if (index == (gpioEnabled ? 3 : 2)) group = 65;
-  else group = registry_.at(uint8_t(index - (gpioEnabled ? 4 : 3)))->descriptor->group;
+  else {
+    index -= 2;
+    if (gpioEnabled) {
+      if (index == 0) {
+        group = 64;
+        return true;
+      }
+      --index;
+    }
+    if (index == 0) group = 65;
+    else if (methodsEnabled && index == 1) group = 66;
+    else group = registry_.at(uint8_t(index - (methodsEnabled ? 2 : 1)))->descriptor->group;
+  }
   return true;
 }
 

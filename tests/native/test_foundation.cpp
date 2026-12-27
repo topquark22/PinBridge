@@ -1,6 +1,7 @@
 #include "detail/SmpSerial.h"
 #include "detail/SmpDispatcher.h"
-#include "detail/NanoBackend.h"
+#include "detail/ArduinoSerialTransport.h"
+#include "detail/NamedRegistry.h"
 #include <Arduino.h>
 
 #include <assert.h>
@@ -13,41 +14,6 @@
 using namespace pinbridge::detail;
 
 HardwareSerial Serial;
-static uint8_t modes[22], levels[22], duties[22];
-static unsigned mutations, reads;
-
-void pinMode(uint8_t pin, uint8_t mode) {
-  assert(pin < 20);
-  modes[pin] = mode;
-  ++mutations;
-}
-
-void digitalWrite(uint8_t pin, uint8_t value) {
-  assert(pin < 20);
-  levels[pin] = value;
-  duties[pin] = 0;
-  ++mutations;
-}
-
-int digitalRead(uint8_t pin) {
-  assert(pin < 20);
-  ++reads;
-  // AVR digitalRead disconnects active PWM. Detect an accidental call.
-  duties[pin] = 0;
-  return levels[pin];
-}
-
-int analogRead(uint8_t pin) {
-  assert(pin >= A0 && pin <= A7);
-  return 723;
-}
-
-void analogWrite(uint8_t pin, int duty) {
-  assert(pin < 14 && duty > 0 && duty < 255);
-  duties[pin] = uint8_t(duty);
-  ++mutations;
-}
-
 class Capture : public PinBridgeTransport {
 public:
   std::vector<uint8_t> bytes;
@@ -61,7 +27,6 @@ public:
     bytes.push_back(byte);
     return true;
   }
-  bool reservesPin(uint8_t pin) const override { return pin == 4; }
 };
 
 static unsigned feed(SmpSerialReceiver& rx, const uint8_t* bytes, size_t length,
@@ -193,23 +158,39 @@ static void testServices() {
   assert(registry.count() == 4 && !registry.add(extra[3], handler, nullptr));
   SmpDispatcher dispatcher(registry);
   SmpHeader header = {0, 1, 0, 256, 0, 0};
-  const CommandRoute route = dispatcher.route(header, true);
+  const CommandRoute route = dispatcher.route(header, true, true);
   assert(route.kind == RouteKind::Application && route.service == registry.at(0));
   header.operation = 2;
-  assert(dispatcher.route(header, true).kind == RouteKind::Unsupported);
+  assert(dispatcher.route(header, true, true).kind == RouteKind::Unsupported);
   header.group = 64;
   header.command = 2;
-  assert(dispatcher.route(header, true).kind == RouteKind::Gpio);
-  assert(dispatcher.route(header, false).kind == RouteKind::Unsupported);
+  assert(dispatcher.route(header, true, true).kind == RouteKind::Gpio);
+  assert(dispatcher.route(header, false, false).kind == RouteKind::Unsupported);
+  header.command = 8; // Former GPIO RESET is not supported.
+  assert(dispatcher.route(header, true, true).kind == RouteKind::Unsupported);
+  header.group = 66;
+  header.command = 2;
+  assert(dispatcher.route(header, true, true).kind == RouteKind::Method);
+  assert(dispatcher.route(header, true, false).kind == RouteKind::Unsupported);
+  header.operation = 0;
+  header.command = 0;
+  assert(dispatcher.route(header, false, true).kind == RouteKind::Method);
+  header.operation = 2;
+  assert(dispatcher.route(header, false, true).kind == RouteKind::Unsupported);
   header.group = 0;
   header.command = 5; // OS reset is never exposed.
-  assert(dispatcher.route(header, true).kind == RouteKind::Unsupported);
+  assert(dispatcher.route(header, true, true).kind == RouteKind::Unsupported);
   uint16_t group;
-  assert(dispatcher.groupCount(true) == 8 && dispatcher.groupCount(false) == 7);
-  assert(dispatcher.groupAt(2, true, group) && group == 64);
-  assert(dispatcher.groupAt(2, false, group) && group == 65);
-  assert(dispatcher.groupAt(3, false, group) && group == 256);
-  assert(!dispatcher.groupAt(65535, true, group));
+  assert(dispatcher.groupCount(true, true) == 9 && dispatcher.groupCount(false, false) == 7);
+  assert(dispatcher.groupAt(2, true, true, group) && group == 64);
+  assert(dispatcher.groupAt(2, false, false, group) && group == 65);
+  assert(dispatcher.groupAt(3, false, false, group) && group == 256);
+  assert(!dispatcher.groupAt(65535, true, true, group));
+  assert(dispatcher.groupAt(3, true, true, group) && group == 65);
+  assert(dispatcher.groupAt(4, true, true, group) && group == 66);
+  assert(dispatcher.groupAt(5, true, true, group) && group == 256);
+  assert(dispatcher.groupAt(3, false, true, group) && group == 66);
+  assert(dispatcher.groupAt(4, true, false, group) && group == 256);
   SmpSession session;
   const uint8_t token[] = {0, 1, 2, 3, 4, 5, 6, 7};
   const uint8_t other[] = {7, 6, 5, 4, 3, 2, 1, 0};
@@ -222,77 +203,98 @@ static void testServices() {
   assert(!session.matches(other, 8));
 }
 
-static void testGpio() {
-  NanoBackend backend;
-  Capture transport;
-  GpioController gpio(backend, transport);
-  assert(gpio.validProfile() && gpio.count() == 22);
-  assert(mutations == 0);
-  PinDescriptor pin;
-  bool reserved = false;
-  for (uint8_t i = 0; i < 22; ++i) {
-    assert(gpio.info(i, pin, reserved) && pin.logical == i && pin.native == i);
-    assert(reserved == (i == 0 || i == 1 || i == 4));
+static ResourceStatus readResource(void*, bool&) {
+  assert(false && "Discovery must not call the resource");
+  return ResourceStatus::Failed;
+}
+
+static ResourceStatus configureResource(void*, ResourceMode, bool) {
+  assert(false && "Registration must not configure hardware");
+  return ResourceStatus::Failed;
+}
+
+static void testNamedRegistries() {
+  ResourceRegistry resources;
+  MethodRegistry methods;
+  const ResourceDescriptor input = {
+    "x", 0, nullptr, readResource, nullptr, nullptr, nullptr, nullptr
+  };
+  assert(ResourceRegistry::capabilities(input) == 1);
+  assert(resources.add(input, &resources));
+  assert(!resources.add(input, nullptr));
+  assert(resources.find("x", 1) == resources.at(0));
+  assert(resources.at(0)->context == &resources);
+  assert(!resources.find("X", 1) && !resources.at(65535));
+  ResourceDescriptor invalid = input;
+  const char* const names[] = {nullptr, "", "-x", "bad name", "bad/name",
+                               "abcdefghijklmnopqrstuvwxy", "bad\xc3\xa9"};
+  for (const char* name : names) {
+    invalid.name = name;
+    assert(!resources.add(invalid, nullptr));
   }
-  assert(strcmp(pin.label, "A7") == 0 && pin.caps == AnalogInput);
-  assert(!gpio.info(65535, pin, reserved));
-  assert(gpio.reservePin(0) && !gpio.unreservePin(0));
-  assert(gpio.reservePin(13) && gpio.isReserved(13));
-  assert(gpio.reservePin(A7));
-  assert(!gpio.reservePin(100));
-  assert(gpio.mode(0, 2, false, 0) == GpioError::ReservedPin);
-  assert(gpio.mode(4, 2, false, 0) == GpioError::ReservedPin);
-  assert(gpio.mode(13, 2, false, 0) == GpioError::ReservedPin);
-  assert(gpio.mode(20, 2, false, 0) == GpioError::Unsupported);
-  assert(gpio.mode(2, 3, false, 0) == GpioError::BadMode);
-  assert(gpio.mode(2, 1, true, 1) == GpioError::BadValue);
-  assert(gpio.write(2, 3) == GpioError::BadValue);
-  assert(gpio.write(2, 1) == GpioError::NotConfigured);
-  assert(mutations == 0);
-  assert(gpio.mode(2, 2, true, 1) == GpioError::Ok);
-  assert(modes[2] == OUTPUT && levels[2] == HIGH && gpio.isClaimed(2));
-  assert(!gpio.reservePin(2));
-  assert(gpio.mode(3, 2, false, 0) == GpioError::Ok);
-  assert(gpio.pwm(3, 128) == GpioError::Ok && duties[3] == 128);
-  uint8_t value = 77;
-  assert(gpio.read(3, value) == GpioError::WrongMode && value == 77);
-  assert(duties[3] == 128 && reads == 0);
-  assert(gpio.pwm(3, 256) == GpioError::BadValue && duties[3] == 128);
-  assert(gpio.pwm(2, 0) == GpioError::Unsupported);
-  assert(gpio.write(3, 1) == GpioError::Ok && duties[3] == 0);
-  assert(gpio.read(3, value) == GpioError::Ok && value == 1);
-  assert(gpio.pwm(3, 255) == GpioError::Ok && gpio.read(3, value) == GpioError::Ok);
-  assert(gpio.mode(3, 1, false, 0) == GpioError::Ok && modes[3] == INPUT && levels[3] == HIGH);
-  assert(gpio.write(3, 1) == GpioError::WrongMode);
-  uint16_t adc = 0;
-  assert(gpio.analog(21, adc) == GpioError::ReservedPin);
-  assert(gpio.unreservePin(A7) && gpio.analog(21, adc) == GpioError::Ok && adc == 723);
-  assert(gpio.analog(14, adc) == GpioError::NotConfigured);
-  assert(gpio.mode(14, 0, false, 0) == GpioError::Ok);
-  assert(gpio.analog(14, adc) == GpioError::Ok && adc == 723);
-  levels[13] = HIGH;
-  modes[13] = OUTPUT;
-  levels[7] = HIGH;
-  modes[7] = OUTPUT;
-  const unsigned before = mutations;
-  assert(gpio.release(7) == GpioError::Ok && mutations == before);
-  assert(gpio.release(2) == GpioError::Ok && !gpio.isClaimed(2));
-  assert(modes[2] == INPUT && levels[2] == LOW);
-  gpio.releaseAll();
-  assert(modes[13] == OUTPUT && levels[13] == HIGH && gpio.isReserved(13));
-  assert(modes[7] == OUTPUT && levels[7] == HIGH);
-  assert(modes[3] == INPUT && levels[3] == LOW && !gpio.isClaimed(3));
-  assert(!gpio.isClaimed(A0));
-  assert(!gpio.releasePin(A7));
-  assert(!gpio.releasePin(13));
+  invalid.name = "other";
+  invalid.read = nullptr;
+  assert(!resources.add(invalid, nullptr)); // No callbacks.
+  invalid.modes = ResourceModeInput;
+  assert(!resources.add(invalid, nullptr)); // Mask without configure.
+  invalid.configure = configureResource;
+  invalid.modes = 0;
+  assert(!resources.add(invalid, nullptr)); // Configure without mask.
+  invalid.modes = 8;
+  assert(!resources.add(invalid, nullptr)); // Unknown mode bits.
+  const ResourceDescriptor configurable = {
+    "abcdefghijklmnopqrstuvwx", ResourceModeInput | ResourceModeOutput,
+    configureResource, readResource, nullptr, nullptr, nullptr, nullptr
+  };
+  assert(ResourceRegistry::capabilities(configurable) == 81);
+  if (ResourceRegistry::Capacity > 1) {
+    assert(resources.add(configurable, nullptr));
+    assert(resources.find(configurable.name, 24) == resources.at(1));
+  }
+  // Capacity must reject further registrations without altering existing ones.
+  ResourceDescriptor extra[ResourceRegistry::Capacity];
+  char resourceNames[ResourceRegistry::Capacity][8];
+  for (uint16_t i = 0; i < ResourceRegistry::Capacity; ++i) {
+    snprintf(resourceNames[i], sizeof(resourceNames[i]), "r%u", unsigned(i));
+    extra[i] = input;
+    extra[i].name = resourceNames[i];
+    const bool space = resources.count() < ResourceRegistry::Capacity;
+    assert(resources.add(extra[i], nullptr) == space);
+  }
+  assert(resources.count() == ResourceRegistry::Capacity);
+  assert(resources.at(0)->descriptor == &input);
+
+  const MethodDescriptor method = {"x", ServiceRead};
+  assert(methods.add(method, handler, &methods)); // Separate name namespace.
+  assert(!methods.add(method, handler, nullptr));
+  assert(methods.find("x", 1) == methods.at(0));
+  assert(methods.at(0)->context == &methods);
+  assert(!methods.find("X", 1) && !methods.at(65535));
+  const MethodDescriptor invalidMethod[] = {
+    {nullptr, ServiceRead}, {"bad name", ServiceRead}, {"both", ServiceRead | ServiceWrite},
+    {"zero", 0}, {"bad", 4}
+  };
+  for (const MethodDescriptor& d : invalidMethod) assert(!methods.add(d, handler, nullptr));
+  const MethodDescriptor noHandler = {"null", ServiceWrite};
+  assert(!methods.add(noHandler, nullptr, nullptr));
+  MethodDescriptor more[MethodRegistry::Capacity];
+  char methodNames[MethodRegistry::Capacity][8];
+  for (uint16_t i = 0; i < MethodRegistry::Capacity; ++i) {
+    snprintf(methodNames[i], sizeof(methodNames[i]), "m%u", unsigned(i));
+    more[i] = {methodNames[i], ServiceWrite};
+    const bool space = methods.count() < MethodRegistry::Capacity;
+    assert(methods.add(more[i], handler, nullptr) == space);
+  }
+  assert(methods.count() == MethodRegistry::Capacity);
+  assert(methods.at(0)->descriptor == &method);
 }
 
 int main() {
   testFraming();
   testHeader();
   testServices();
-  testGpio();
-  NanoSerialTransport serial;
+  testNamedRegistries();
+  ArduinoSerialTransport serial;
   assert(!serial.begin(9600));
   assert(serial.begin(115200) && Serial.baud == 115200);
   assert(!serial.writeByte(42));
@@ -300,5 +302,5 @@ int main() {
   assert(serial.writeByte(42) && Serial.last == 42);
   serial.end();
   assert(!Serial.baud);
-  puts("PinBridge foundation tests passed (121 independent SMP packet vectors, registry, GPIO and backpressure).");
+  puts("PinBridge foundation tests passed (121 independent SMP packet vectors, registries, routing and backpressure).");
 }

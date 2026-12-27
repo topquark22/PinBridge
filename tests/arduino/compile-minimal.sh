@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 ]]; then
-  echo "Usage: $0 TINYCBOR_SOURCE" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "Usage: $0 TINYCBOR_SOURCE [minimal|named_methods]" >&2
   exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -10,6 +10,11 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cli=${ARDUINO_CLI:-arduino-cli}
 source_dir=$1
+sketch=${2:-minimal}
+if [[ $sketch != minimal && $sketch != named_methods ]]; then
+  echo "Unknown sketch: $sketch" >&2
+  exit 2
+fi
 cli_root=$root
 cli_work=$work
 
@@ -37,4 +42,4 @@ bash "$root/tests/stage-tinycbor.sh" "$source_dir" "$work/TinyCBOR"
   --build-path "$cli_work/build" \
   --build-property build.extra_flags=-DCBOR_EXTERNAL_CFG \
   --build-property compiler.c.extra_flags=-Werror=implicit-function-declaration \
-  "$cli_root/examples/minimal"
+  "$cli_root/examples/$sketch"

@@ -7,7 +7,7 @@ namespace pinbridge {
 namespace detail {
 
 enum class RouteKind : uint8_t {
-  Unsupported, Os, Enumeration, Metadata, Gpio, Application
+  Unsupported, Os, Enumeration, Metadata, Gpio, Method, Application
 };
 
 struct CommandRoute {
@@ -20,9 +20,9 @@ struct CommandRoute {
 class SmpDispatcher {
 public:
   explicit SmpDispatcher(const ServiceRegistry& registry) : registry_(registry) {}
-  CommandRoute route(const SmpHeader& header, bool gpioEnabled) const;
-  uint8_t groupCount(bool gpioEnabled) const;
-  bool groupAt(uint16_t index, bool gpioEnabled, uint16_t& group) const;
+  CommandRoute route(const SmpHeader& header, bool gpioEnabled, bool methodsEnabled) const;
+  uint8_t groupCount(bool gpioEnabled, bool methodsEnabled) const;
+  bool groupAt(uint16_t index, bool gpioEnabled, bool methodsEnabled, uint16_t& group) const;
 
 private:
   const ServiceRegistry& registry_;

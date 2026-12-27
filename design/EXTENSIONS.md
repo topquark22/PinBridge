@@ -1,8 +1,8 @@
 # PinBridge — Application Service Architecture
 
-**Status:** Draft, for review before implementation.
+**Status:** Resource, named method and custom service registration implemented; hardware qualification pending.
 
-**Resource architecture revision:** The proposed v2.0 contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) replaces the physical-pin GPIO service with explicitly registered named resources (group 64) and adds individual named application methods (group 66). Custom application service registration and dispatch remain available. All hardware ownership and cleanup belong to the sketch.
+**Resource architecture revision:** The v2.0 contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) replaces the physical-pin GPIO service with explicitly registered named resources (group 64) and adds individual named application methods (group 66). Custom application service registration and dispatch remain available. All hardware ownership and cleanup belong to the sketch.
 
 [REQUIREMENTS.md](REQUIREMENTS.md), [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) define PinBridge as a lightweight SMP-compatible server for discoverable embedded-controller services. [PLATFORMS.md](PLATFORMS.md) describes platform and transport portability; its former GPIO profile and backend provisions are superseded.
 
@@ -105,7 +105,7 @@ An RF24 payload of up to 32 bytes fits in a bounded CBOR byte string without the
 
 ## 4. Proposed Arduino service API
 
-The initial public API is specified in ARDUINO_API.md. The following declarations illustrate the proposed extension boundary; they are declarations only, not implementation code.
+The public API is specified in ARDUINO_API.md. The following declarations illustrate the extension boundary; they are declarations only, not implementation code.
 
 ```cpp
 using ServiceHandler = ServiceStatus (*)(
@@ -126,7 +126,7 @@ A function pointer and optional context pointer are sufficient. The sketch can r
 ### 4.1 Registration
 
 - Register services before begin().
-- The registry shall use fixed-size storage with a documented compile-time capacity. The exact service count remains to be determined from the Nano's SRAM budget. Store immutable descriptors and names in flash where practical, including AVR-aware flash access.
+- The registry uses fixed-size storage with a capacity of four custom services, subject to confirmation from the Nano's SRAM budget. Store immutable descriptors and names in flash where practical, including AVR-aware flash access.
 - A duplicate or reserved group ID, invalid name or command descriptor, null handler, exhausted registry or registration while active shall return failure without changing existing registrations.
 - The declared group ID shall be unique on the device. Distinct instances of the same contract can register distinct group IDs; dispatch and host selection must remain unambiguous.
 - Registration shall not allocate memory or configure pins. The descriptor, name, handler and context shall remain valid for the lifetime of the registration; string literals and static application objects are the expected usage.
@@ -181,7 +181,7 @@ bool registerMethod(const MethodDescriptor& descriptor,
                     void* context = nullptr);
 ```
 
-The descriptor declares one stable name and either `ServiceRead` (1) for a read-only operation or `ServiceWrite` (2) for an operation that may mutate application state. Names are unique within the method registry; no resource, group or command ID is required. The handler is the same callback type used by `registerService()`, with the same fixed-memory, pre-start registration, descriptor/context lifetime and cooperative execution rules. The registry has a bounded build-time capacity and a method can be discovered by name and declared operation. It is not an automatic catalogue of every function in the sketch.
+The descriptor declares one stable name and either `ServiceRead` (1) for a read-only operation or `ServiceWrite` (2) for an operation that may mutate application state. Names are unique within the method registry; no resource, group or command ID is required. The handler is the same callback type used by `registerService()`, with the same fixed-memory, pre-start registration, descriptor/context lifetime and cooperative execution rules. The registry has a bounded build-time capacity (default four methods) and a method can be discovered by name and declared operation. It is not an automatic catalogue of every function in the sketch.
 
 The dispatcher handles session and method selection, validates the bounded CBOR map, and supplies a read-only view of only the method arguments (not the reserved `sid` or `method` fields). A method handler validates its complete argument contract, including field count, expected names, types and ranges, before calling its application function. A handler may call a free function, a static method or an instance method through an optional object context pointer; it may ignore the request for a zero-argument method after validating it. The reply builder writes typed result fields, or none for a void operation. It is not necessary to generate a custom service dispatcher or use an inheritance hierarchy.
 

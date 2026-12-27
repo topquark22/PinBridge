@@ -22,6 +22,7 @@ cppflags=(-std=c++11 -Wall -Wextra -Werror -pedantic "${flags[@]}"
   -DARDUINO_AVR_NANO -D__AVR_ATmega328P__
   -I"$root/src" -I"$root/tests/native/mock" -I"$cbor")
 "${CXX:-g++}" "${cppflags[@]}" -x c++ -c "$root/examples/minimal/minimal.ino" -o "$build/minimal.o"
+"${CXX:-g++}" "${cppflags[@]}" -x c++ -c "$root/examples/named_methods/named_methods.ino" -o "$build/named_methods.o"
 "${CXX:-g++}" "${cppflags[@]}" -no-pie \
   "$root/tests/native/test_controller.cpp" "$root"/src/*.cpp "$root"/src/detail/*.cpp \
   "${objects[@]}" "$build/minimal.o" -o "$build/test_controller"

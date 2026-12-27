@@ -1,6 +1,6 @@
 # PinBridge — Arduino Public API
 
-**Status:** Draft, resource-based interface v2.0, for review before implementation. This design supersedes the physical-pin API in the existing implementation; no source changes are implied.
+**Status:** Resource-based interface v2.0 implemented; native tests pass, classic Nano build and hardware qualification pending. This API supersedes the former physical-pin API.
 
 This document specifies the proposed Arduino-facing C++ interface for the PinBridge library, a small SMP-compatible server with discoverable services. It complements [REQUIREMENTS.md](REQUIREMENTS.md) and [PROTOCOL.md](PROTOCOL.md). The declarations and sketches below illustrate the proposed API; they are not implementation code.
 
@@ -120,7 +120,7 @@ PinBridge();
 explicit PinBridge(PinBridgeTransport& transport);
 ```
 
-Bind the controller to the selected board's default USB-connected serial adapter, or to an explicitly supplied compatible transport adapter. The default resolves to the board's supported `Serial` interface, whether UART-backed or native USB CDC. Transport availability is selected at build time using the Arduino board configuration; no board-specific GPIO profile is selected or required. If no default serial transport is supported, construction using an explicit compatible adapter is required.
+Bind the controller to the selected board's default USB-connected serial adapter, or to an explicitly supplied compatible transport adapter. The default resolves to the board's supported `Serial` interface, whether UART-backed or native USB CDC. Transport availability is selected at build time using the Arduino board configuration; no board-specific GPIO profile is selected or required. If the core does not provide a compatible default `Serial`, define `PINBRIDGE_NO_DEFAULT_TRANSPORT` consistently for all library and sketch translation units and construct PinBridge with an explicit compatible adapter. This omits the default constructor and driver.
 
 The constructor shall:
 
@@ -215,7 +215,7 @@ bool registerMethod(const MethodDescriptor& descriptor,
 
 Register an individual application operation with a name and a callback before `begin()`. The descriptor's `operations` field must be either `ServiceRead` or `ServiceWrite`, according to whether the operation can have application-observable side effects. The name has the same syntax and length limits as a resource name, but method names are unique within their own registry. No custom numeric group or command ID is necessary. The optional context allows a static adapter to invoke a member function of an existing application object. A plain function can be registered using the same callback interface.
 
-Registration returns false without modifying existing registrations on an invalid descriptor, duplicate name, null handler, exhausted method capacity or active controller. Descriptors, names and contexts follow the same lifetime rules as resource registrations. The bounded method registry persists across `end()` and `begin()`; its capacity is a build-time choice to be measured on the Nano. Registration and discovery shall never invoke a method.
+Registration returns false without modifying existing registrations on an invalid descriptor, duplicate name, null handler, exhausted method capacity or active controller. Descriptors, names and contexts follow the same lifetime rules as resource registrations. The bounded method registry persists across `end()` and `begin()`. Its default capacity is four methods; override `PINBRIDGE_METHOD_CAPACITY` (1–255) with a compiler definition consistently for the library and sketch. Measure the resulting memory budget on the target. Registration and discovery shall never invoke a method.
 
 The handler uses the existing `ServiceRequest`, `ServiceReply` and `ServiceStatus` types. It receives only method-specific argument fields, validates them, invokes its application operation, and writes any result fields. The handler may invoke any appropriate existing code, including methods of application objects, without PinBridge knowing its native function signature. C++ functions with arbitrary signatures need a callback adapter to translate the bounded CBOR fields into typed parameters and results. No C++ reflection, automatic native argument marshalling, or invocation by function address is required.
 
@@ -247,7 +247,7 @@ Register a resource before starting the controller. The descriptor supplies the 
 
 The descriptor and its null-terminated name string must remain valid and immutable for the lifetime of the controller; statically allocated const descriptors are recommended. PinBridge may retain a non-owning pointer to the descriptor. The optional context pointer is passed unchanged to each callback; its referenced object must remain valid for as long as the registration is used. Callbacks may ignore a null context if no per-resource object is needed. Several resources can use the same callback functions with different contexts.
 
-Registrations are bounded by a build-time resource capacity; a provisional initial Nano configuration supports eight resources, subject to memory and stack measurements. The implementation does not allocate storage for every physical pin on the board. The registry persists across `end()` and a subsequent `begin()`. Replacing or removing resource registrations dynamically is not part of this API.
+Registrations are bounded by a build-time resource capacity. The default is eight resources; override `PINBRIDGE_RESOURCE_CAPACITY` (1–255) with a compiler definition consistently for the library and sketch. These capacities are provisional, subject to memory and stack measurements. The implementation does not allocate storage for every physical pin on the board. The registry persists across `end()` and a subsequent `begin()`. Replacing or removing resource registrations dynamically is not part of this API.
 
 ## 5. Provider callbacks and resource state
 
@@ -313,7 +313,7 @@ A separate debugging interface, if available on another target board, remains an
 
 ## 7. Sketch examples
 
-These sketches illustrate the proposed declarations; they are not compilable against the current v1.0 PinBridge library. All underlying GPIO access is application code.
+These sketches illustrate the v2.0 API; they are not compatible with the former v1.0 GPIO interface. All underlying GPIO access is application code.
 
 ### 7.1 Dedicated controller with explicit resources
 
@@ -472,7 +472,7 @@ A sketch using an integrated RF24 module does not have to reserve CE, CSN or SPI
 - No access to native Raspberry Pi hardware.
 - Verify bounded servicing on native USB as well as UART-backed serial. Cooperative Arduino cores (including ESP8266) must retain adequate time for their background processing; do not introduce busy-waits or architecture-specific scheduling into the common parser.
 
-The provisional target is at most 512 bytes of additional static SRAM for PinBridge with its GPIO resource service on the classic Nano, using the provisional eight-resource capacity; Arduino core, stack and surrounding application are measured separately. The exact SRAM usage, worst-case stack (including dispatcher and callback call depth, with application callback costs accounted for separately), private data representation, TinyCBOR integration, parser organization and source-file layout will be determined and measured during implementation. The API must not depend on any of those details.
+The provisional target is at most 512 bytes of additional static SRAM for PinBridge on the classic Nano, using the default eight-resource, four-method and four-custom-service capacities; Arduino core, stack and surrounding application are measured separately. The exact SRAM usage and worst-case stack (including dispatcher and callback call depth, with application callback costs accounted for separately) remain to be measured on the actual AVR toolchain and hardware. The API must not depend on any of those details.
 
 ## 9. Error handling
 

@@ -2,8 +2,9 @@
 
 PinBridge is a lightweight Arduino C++ library that turns an embedded controller
 into a discoverable service endpoint for a host computer. Its first reference
-service is remote GPIO, allowing a Raspberry Pi or another host to use the
-digital and analog pins of an external Arduino over a USB serial connection.
+services are named GPIO resources and application methods, allowing a Raspberry
+Pi or another host to access explicitly exposed signals and invoke sketch-defined
+operations over a USB serial connection.
 
 The companion Python client, [PyPinBridge](https://github.com/topquark22/PyPinBridge),
 is developed separately. The Arduino library is independent of Raspberry Pi
@@ -11,10 +12,11 @@ hardware and Python.
 
 ## Features
 
-- Digital input and output, analog input, and PWM output.
-- Discoverable board profiles, pin capabilities, and versioned services.
-- Explicit pin ownership and reservations so that application code and the
-  remote GPIO service can share a controller.
+- Named digital, analog and PWM resources with explicitly registered callbacks.
+- Discoverable resource names, supported operations, methods and versioned services.
+- No direct GPIO access or implicit pin configuration by PinBridge; the sketch
+  owns and services its hardware (including GPIOUtils objects, if used).
+- Named application methods (RPC) with bounded typed arguments and results.
 - Registration of custom application services with typed request and reply APIs.
 - A cooperative, bounded protocol server that can run alongside the rest of
   an Arduino sketch without an RTOS.
@@ -52,20 +54,35 @@ selecting incompatible headers.
 
 ## Quick start
 
-The [minimal example](examples/minimal/minimal.ino) creates a dedicated GPIO
-controller:
+The [minimal example](examples/minimal/minimal.ino) exposes a switch on D2
+and the onboard LED, using sketch-defined callbacks. For a single LED resource,
+the essential setup is:
 
 ```cpp
 #include <PinBridge.h>
 
 PinBridge bridge;
+bool ready = false;
+
+ResourceStatus writeLed(void*, bool value) {
+  digitalWrite(LED_BUILTIN, value ? HIGH : LOW);
+  return ResourceStatus::Ok;
+}
+
+static const ResourceDescriptor led = {
+  "led", 0, nullptr, nullptr, writeLed, nullptr, nullptr, nullptr
+};
 
 void setup() {
-  bridge.begin(115200);
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, LOW);
+  ready = bridge.registerResource(led) && bridge.begin();
 }
 
 void loop() {
-  bridge.update();
+  if (ready) {
+    bridge.update();
+  }
 }
 ```
 
@@ -76,18 +93,29 @@ not wait for a host to connect.
 PinBridge does not use ASCII commands or print a startup banner. Use a compatible
 SMP client rather than the Arduino Serial Monitor to send requests. The host
 must synchronize, discover the device and establish a logical session before
-issuing GPIO or application service requests. Do not share the bridge serial
+issuing resource, named-method or application service requests. Do not share the bridge serial
 port with sketch debug output.
 
-To use PinBridge within an existing sketch, reserve application-owned pins and
-register any custom services before calling `begin()`. See the Arduino API and
-extension documentation below.
+Register only the resources and operations that the host is intended to access
+before calling `begin()`. A fixed input can expose a cached or debounced value;
+the sketch decides its sampling schedule. The [named methods example](examples/named_methods/named_methods.ino)
+shows how to register "setThreshold" and "getThreshold" for an application
+object, without exposing any GPIO. Custom SMP services remain available for
+more elaborate contracts.
+
+The GPIO and metadata private service contracts are now v2.0; old numeric-pin
+clients must be updated. Named methods use group 66 (contract v1.0), and the
+SMP envelope and session protocol are unchanged. The default fixed registry
+capacities are eight resources, four methods and four custom services. See
+the Arduino API for the resource/method build-time capacity overrides.
 
 ## Development status and testing
 
-PinBridge is under active development. The Nano build and native protocol
-regression tests have passed, including malformed-input handling. Physical
-hardware integration testing with PyPinBridge is still pending.
+PinBridge is under active development. The revised architecture passes native
+framing, registry and full-controller regression tests, including malformed
+input handling. Compilation, linker footprint, worst-case stack usage and
+physical hardware integration testing of this revision on the Nano with
+PyPinBridge are still pending.
 
 See [tests/README.md](tests/README.md) for the native tests, Arduino CLI build
 scripts, and Nano smoke test.
@@ -95,10 +123,10 @@ scripts, and Nano smoke test.
 ## Documentation
 
 - [Requirements](design/REQUIREMENTS.md)
-- [Protocol specification and GPIO commands](design/PROTOCOL.md)
+- [Protocol specification and resource/method commands](design/PROTOCOL.md)
 - [Arduino public API](design/ARDUINO_API.md)
 - [Application service architecture](design/EXTENSIONS.md)
-- [Board profiles and portability](design/PLATFORMS.md)
+- [Platform portability and prior board-profile design](design/PLATFORMS.md)
 
 ## License
 

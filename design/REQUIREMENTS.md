@@ -2,7 +2,7 @@
 
 **Status:** Draft, for review before implementation.
 
-**Resource architecture revision:** The proposed v2.0 resource contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) supersedes the physical-pin exposure, ownership/reservation, board-profile, default-mapping and GPIO-specific acceptance requirements below. Only explicitly registered, named resources and their callbacks are exposed; no direct GPIO access, automatic pin mapping or implicit cleanup is performed by PinBridge. The original pin-based requirements remain here as v1.0 design history, not requirements for v2.0.
+**Resource architecture revision:** The v2.0 resource contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) supersedes the physical-pin exposure, ownership/reservation, board-profile, default-mapping and GPIO-specific acceptance requirements below. Only explicitly registered, named resources and their callbacks are exposed; no direct GPIO access, automatic pin mapping or implicit cleanup is performed by PinBridge. The original pin-based requirements remain here as v1.0 design history, not requirements for v2.0.
 
 ## 1. Purpose and scope
 
