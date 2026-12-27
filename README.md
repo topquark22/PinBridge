@@ -31,7 +31,7 @@ It is designed around the Nano's 2 KiB SRAM and a maximum decoded SMP message
 size of 128 bytes (including the 8-byte SMP header). Only one transaction may
 be outstanding at a time.
 
-The Uno R3, Seeed Studio XIAO SAMD21, XIAO MG24, and LoLin NodeMCU ESP8266
+The Seeed Studio XIAO SAMD21, XIAO MG24, and LoLin NodeMCU ESP8266
 are planned portability targets, not currently supported boards.
 
 ## Installation
