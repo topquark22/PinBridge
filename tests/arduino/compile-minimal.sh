@@ -8,11 +8,33 @@ fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-bash "$root/tests/stage-tinycbor.sh" "$1" "$work/TinyCBOR"
-"${ARDUINO_CLI:-arduino-cli}" compile \
+cli=${ARDUINO_CLI:-arduino-cli}
+source_dir=$1
+cli_root=$root
+cli_work=$work
+
+if [[ $(uname -s) == CYGWIN* ]]; then
+  # Cygwin runs the staging script; Arduino CLI is a native Windows executable.
+  source_dir=$(cygpath -u "$source_dir")
+  if [[ -z ${ARDUINO_CLI:-} ]] && ! command -v "$cli" >/dev/null 2>&1; then
+    cli="${ProgramFiles:-C:/Program Files}/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe"
+  fi
+  if [[ $cli == */* || $cli == *\\* ]]; then
+    cli=$(cygpath -u "$cli")
+  fi
+  if ! command -v "$cli" >/dev/null 2>&1; then
+    echo "Arduino CLI not found. Set ARDUINO_CLI to the path to arduino-cli.exe." >&2
+    exit 2
+  fi
+  cli_root=$(cygpath -am "$root")
+  cli_work=$(cygpath -am "$work")
+fi
+
+bash "$root/tests/stage-tinycbor.sh" "$source_dir" "$work/TinyCBOR"
+"$cli" compile \
   --fqbn "${FQBN:-arduino:avr:nano:cpu=atmega328}" \
-  --library "$root" --library "$work/TinyCBOR" \
-  --build-path "$work/build" \
+  --library "$cli_root" --library "$cli_work/TinyCBOR" \
+  --build-path "$cli_work/build" \
   --build-property build.extra_flags=-DCBOR_EXTERNAL_CFG \
   --build-property compiler.c.extra_flags=-Werror=implicit-function-declaration \
-  "$root/examples/minimal"
+  "$cli_root/examples/minimal"
