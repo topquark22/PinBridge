@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "Usage: $0 TINYCBOR_SOURCE [minimal|named_methods]" >&2
+  echo "Usage: $0 TINYCBOR_EMBEDDED_SOURCE [minimal|named_methods]" >&2
   exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -35,11 +35,10 @@ if [[ $(uname -s) == CYGWIN* ]]; then
   cli_work=$(cygpath -am "$work")
 fi
 
-bash "$root/tests/stage-tinycbor.sh" "$source_dir" "$work/TinyCBOR"
+bash "$root/tests/stage-tinycbor.sh" "$source_dir" "$work/TinyCBOR-Embedded"
 "$cli" compile \
   --fqbn "${FQBN:-arduino:avr:nano:cpu=atmega328}" \
-  --library "$cli_root" --library "$cli_work/TinyCBOR" \
+  --library "$cli_root" --library "$cli_work/TinyCBOR-Embedded" \
   --build-path "$cli_work/build" \
-  --build-property build.extra_flags=-DCBOR_EXTERNAL_CFG \
   --build-property compiler.c.extra_flags=-Werror=implicit-function-declaration \
   "$cli_root/examples/$sketch"

@@ -42,15 +42,18 @@ are planned portability targets, not currently supported boards.
 2. Install this repository as an Arduino library, either by cloning it into
    your sketchbook's `libraries/PinBridge` directory or by installing its ZIP
    using **Sketch > Include Library > Add .ZIP Library**.
-3. Install the Arduino-compatible [TinyCBOR v7.1 development branch](https://github.com/topquark22/tinycbor/tree/upgrade-7.1)
-   in the same way. Use the `upgrade-7.1` branch of that fork, not an older
-   TinyCBOR Arduino package. Its default AUTO configuration selects MINIMAL
-   on the classic Nano; no staging script or manual CMake build is needed.
+3. Install [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded)
+   (Arduino package version 1.0.0, based on upstream TinyCBOR v7.1) in the
+   same way, in your sketchbook's `libraries/TinyCBOR-Embedded` directory.
+   PinBridge declares this exact version in `library.properties`. Until the
+   dependency is available in Arduino Library Manager, install it manually.
+   Its default AUTO configuration selects MINIMAL on the classic Nano; no
+   staging script or manual CMake build is needed.
 4. Select **Arduino Nano** in the IDE, choose the processor/bootloader and
    serial port appropriate to your board, and compile and upload the example.
 
-Remove duplicate or obsolete TinyCBOR installations to prevent Arduino from
-selecting incompatible headers.
+Remove duplicate or obsolete TinyCBOR installations to prevent conflicting
+headers and symbols.
 
 ## Quick start
 

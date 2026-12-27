@@ -24,22 +24,20 @@ and session lifecycle without connecting any hardware. The runner uses address a
 undefined-behaviour sanitizers. Mock tests are not an AVR compilation or
 on-device validation.
 
-## TinyCBOR integration and full controller tests
+## TinyCBOR-Embedded integration and full controller tests
 
-The dependency is the TinyCBOR 7.1 C core from
-[topquark22/tinycbor, upgrade-7.1](https://github.com/topquark22/tinycbor/tree/upgrade-7.1),
-tested at revision `4b1e8e71924e30b252403a65391f48e4a0cf2240`.
-The fork also supports direct Arduino library installation. Do not install or
-replace an existing TinyCBOR library simply to run these tests.
+The dependency is [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded),
+Arduino package version 1.0.0 (based on upstream TinyCBOR v7.1).
+Do not install or replace an existing TinyCBOR library simply to run these tests.
 
-Check out that revision in a separate directory. Substitute its path below:
+Check out the dependency in a separate directory. Substitute its path below:
 
 ```sh
-bash tests/native/run-controller.sh /path/to/tinycbor
+bash tests/native/run-controller.sh /path/to/TinyCBOR-Embedded
 ```
 
-The runner stages a temporary minimal C core (including generated headers and
-AVR baseline configuration), builds the real codec and controller with the
+The runner stages a temporary copy of the packaged library, selects the MINIMAL
+profile with recursion budget 8, and builds the real codec and controller with the
 mock Arduino core, compiles both examples, and links and runs the minimal
 sketch with the mock core. It checks full framed requests and replies, metadata,
 sessions, resource and named method discovery, dispatch, application callback
@@ -81,8 +79,8 @@ run the temporary dependency staging and Arduino CLI
 compile from the repository root:
 
 ```sh
-bash tests/arduino/compile-minimal.sh /path/to/tinycbor
-bash tests/arduino/compile-minimal.sh /path/to/tinycbor named_methods
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded named_methods
 ```
 
 The default FQBN is `arduino:avr:nano:cpu=atmega328`; override the
@@ -93,15 +91,15 @@ staged dependency for a manual build or upload, stage it outside the installed
 libraries directory:
 
 ```sh
-bash tests/stage-tinycbor.sh /path/to/tinycbor /path/to/staging/TinyCBOR
+bash tests/stage-tinycbor.sh /path/to/TinyCBOR-Embedded /path/to/staging/TinyCBOR-Embedded
 arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 \
-  --library /path/to/staging/TinyCBOR \
-  --build-property build.extra_flags=-DCBOR_EXTERNAL_CFG examples/minimal
+  --library /path/to/staging/TinyCBOR-Embedded \
+  examples/minimal
 ```
 
-The staged library is not a new distribution of TinyCBOR; it consists of
-the selected core files and local build configuration. No source is vendored
-in PinBridge. The actual AVR compilation, linker footprint, stack margin,
-serial interoperability and hardware tests remain to be performed. The
+The staged library is an unmodified copy of the TinyCBOR-Embedded Arduino
+package source and metadata. No source is vendored in PinBridge. The actual
+AVR compilation, linker footprint, stack margin, serial interoperability and
+hardware tests remain to be performed. The
 minimal sketch initializes its explicitly registered resources and is silent on startup; a host must send a framed SMP request
 (e.g. OS echo) to observe operation. Do not send ASCII test commands.

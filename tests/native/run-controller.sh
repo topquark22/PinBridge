@@ -2,15 +2,16 @@
 set -euo pipefail
 
 if [[ $# != 1 ]]; then
-  echo "Usage: $0 TINYCBOR_SOURCE" >&2
+  echo "Usage: $0 TINYCBOR_EMBEDDED_SOURCE" >&2
   exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
-bash "$root/tests/stage-tinycbor.sh" "$1" "$build/TinyCBOR"
-cbor="$build/TinyCBOR/src"
-flags=(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -DCBOR_EXTERNAL_CFG)
+bash "$root/tests/stage-tinycbor.sh" "$1" "$build/TinyCBOR-Embedded"
+cbor="$build/TinyCBOR-Embedded/src"
+flags=(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -DARDUINO=10819
+  -DTINYCBOR_PROFILE=TINYCBOR_PROFILE_MINIMAL -DTINYCBOR_MAX_RECURSIONS=8)
 objects=()
 for src in "$cbor"/*.c; do
   obj="$build/$(basename "$src").o"

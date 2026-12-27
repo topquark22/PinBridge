@@ -4,7 +4,7 @@
             "name": "Arduino-PinBridge-Win",
             "includePath": [
                 "${workspaceFolder}/src",
-                "${env:ARDUINO_LIB}/tinycbor/src",
+                "${env:ARDUINO_LIB}/TinyCBOR-Embedded/src",
                 "${env:ARDUINO15}/packages/arduino/hardware/avr/*/libraries/**",
                 "${env:ARDUINO15}/packages/arduino/hardware/avr/*/cores/arduino",
                 "${env:ARDUINO15}/packages/arduino/hardware/avr/*/variants/standard",
