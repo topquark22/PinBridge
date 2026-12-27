@@ -11,7 +11,7 @@ PinBridge adopts the [MCUmgr Simple Management Protocol (SMP)](https://docs.zeph
 ## 1. Design principles
 
 - Keep the implementation small enough for a classic ATmega328P Nano; no full MCUmgr stack, RTOS or dynamic allocation is required.
-- Treat GPIO as one of several discoverable, independently versioned services. Only logical resources explicitly registered by the sketch are exposed; PinBridge performs no direct GPIO access.
+- Treat GPIO as one of several discoverable, independently versioned services. A sketch may also register individually named application methods, independently of GPIO or custom SMP groups. Only resources and application methods explicitly registered by the sketch are exposed; PinBridge performs no direct GPIO access.
 - Keep the protocol independent of MCU architecture, native Arduino pin numbers, native serial classes and Raspberry Pi BCM/BOARD numbering.
 - Use standard SMP framing, transaction correlation and errors. Use bounded CBOR maps for PinBridge service requests and responses.
 - Support one outstanding request at a time. Validate the complete message, command, parameters, session and declared capabilities before dispatch. The registered provider validates any application-specific state before performing a mutation.
@@ -76,10 +76,11 @@ For PinBridge-owned groups, reject missing, duplicate, incorrectly typed, out-of
 | 10 | Standard SMP enumeration subset |
 | 64 | PinBridge GPIO resource service v2 |
 | 65 | PinBridge device/session and service metadata v2 |
-| 66–255 | Reserved for future PinBridge-defined service contracts |
+| 66 | PinBridge named application method service v1 |
+| 67–255 | Reserved for future PinBridge-defined service contracts |
 | 256–65535 | Application/library-defined groups (local allocation) |
 
-Only registered groups are exposed. Group 64 is present only if at least one GPIO resource has been registered by the sketch; group 65 remains available even when there are no GPIO resources. Groups 64 and above are the SMP application-specific range; these assignments are proposed PinBridge project conventions, not globally allocated SMP group IDs. A library's stable contract identity and interface version are distinct from its numeric group assigned on a device. The sketch must prevent collisions when it composes multiple libraries. See [EXTENSIONS.md](EXTENSIONS.md).
+Only registered groups are exposed. Group 64 is present only if at least one GPIO resource has been registered by the sketch; group 66 is present only if at least one application method has been registered; group 65 remains available even when neither kind of registration exists. Groups 64 and above are the SMP application-specific range; these assignments are proposed PinBridge project conventions, not globally allocated SMP group IDs. A library's stable contract identity and interface version are distinct from its numeric group assigned on a device. The sketch must prevent collisions when it composes multiple libraries. See [EXTENSIONS.md](EXTENSIONS.md).
 
 ## 4. Startup, discovery and synchronization
 
@@ -158,13 +159,61 @@ The host shall:
 2. Discard stale input and incomplete framing state, and perform a standard echo with a fresh host-generated random 16-hex-digit string. Only an exact echo with matching SMP header fields completes this synchronization. On reconnect, wait out or reset any partial-fragment assembly as specified in Section 2.
 3. Read communication parameters and enumerate supported groups. Query group 65 contract metadata first and verify its version, then read device/application information and check the identities and versions of the required private services.
 4. Establish a fresh host-generated eight-byte logical session token using group 65 command 3 (distinct from the echo string). Verify its echoed value.
-5. Discover the registered resource descriptors if group 64 is needed. Validate required names and capabilities against the application contract or an explicit host mapping. Issue MODE only for resources requiring and supporting it; fixed-function resources can be used immediately. Application service discovery does not require a GPIO mapping.
+5. Discover the registered resource descriptors if group 64 is needed. Validate required names and capabilities against the application contract or an explicit host mapping. Issue MODE only for resources requiring and supporting it; fixed-function resources can be used immediately. Discover the registered methods if group 66 is needed, after checking its contract version and the sketch application identity/version. Application method and service discovery do not require a GPIO mapping.
 
-The controller stores the current session token in RAM; no active token exists after startup or a reset. A successful session establishment replaces the previous token without executing any resource callbacks or resetting application services. Only one logical host session is supported. All GPIO group requests and custom application group requests carry that token in their CBOR map as `sid`. A valid request with an absent or stale token is rejected without dispatching the operation (see Section 8). Successful private stateful replies echo `sid`; the host verifies it as well as the SMP header. Standard SMP management queries continue to use their published maps.
+The controller stores the current session token in RAM; no active token exists after startup or a reset. A successful session establishment replaces the previous token without executing any resource or method callbacks or resetting application services. Only one logical host session is supported. All GPIO, named method and custom application group requests carry that token in their CBOR map as `sid`. A valid request with an absent or stale token is rejected without dispatching the operation (see Section 8). Successful private stateful replies echo `sid`; the host verifies it as well as the SMP header. Standard SMP management queries continue to use their published maps.
 
 This is a reset/stale-session detection aid, not an authentication, authorization or replay-protection mechanism. In particular a peer able to send a session-establishment command can replace the token. The serial connection must be under the local host's control. Wireless transports require a separate security/session design.
 
-The next stateful request after reset cannot execute until the host explicitly establishes a new session. The host may not detect a reset at the instant it occurs on UART-backed boards; it shall invalidate cached resource descriptors and state on token failure, disconnection or a suspected reset. Recovery never implies that the application or its resources have retained their previous state.
+The next stateful request after reset cannot execute until the host explicitly establishes a new session. The host may not detect a reset at the instant it occurs on UART-backed boards; it shall invalidate cached resource/method descriptors and state on token failure, disconnection or a suspected reset. Recovery never implies that the application or its resources have retained their previous state.
+
+### 4.4 Named application methods (group 66, interface v1.0)
+
+The optional `org.pinbridge.methods` service provides discovery and invocation of individual sketch-defined methods via their names. It requires no custom SMP group or command ID per method and is independent of GPIO resources. Application-specific SMP groups remain available for richer, separately versioned service contracts. See [EXTENSIONS.md](EXTENSIONS.md) for the callback API and execution contract.
+
+A method name follows the same 1–24 ASCII byte syntax as resource names (Section 5), but occupies a separate namespace. A registration declares one invocation operation: SMP read for an operation without application-observable side effects, or SMP write for an operation that may mutate state. The sketch must explicitly declare the supported operation. Method names, order and declared operations are immutable while the server is active. Each registered name has exactly one handler. Discovery does not execute handlers.
+
+| ID | Name | SMP operation | Additional request fields | Additional success fields |
+|---:|---|---|---|---|
+| 0 | METHOD_COUNT | read | none | `count` |
+| 1 | METHOD_INFO | read | `index` | `name`, `ops` |
+| 2 | CALL | read or write, as declared | `method`, application argument fields | application result fields |
+
+All requests and successful responses include the usual `sid` field. Count and index have the same bounds and enumeration semantics as GPIO discovery: one descriptor per request, zero-based registration order, no implicit method discovery outside the registry. The `ops` mask is 1 for read or 2 for write; other values are reserved. A host checks the application identity/version and method-specific contract in addition to the group 66 version. Discovery exposes names and operations, not argument or result schemas; those are documented by the sketch.
+
+For CALL, the `method` text key identifies the method, and additional top-level map entries carry named arguments. This reuses the flat bounded CBOR maps and typed request/reply helpers of the application service API. The request view given to the named method handler contains only the argument fields, excluding `sid` and `method`. Successful results contain `sid` plus any result fields written by the handler; no result fields are required for a void method. The keys `sid`, `method`, `rc` and `err` are reserved for protocol use and must not be exposed as method arguments or results. The dispatcher validates the entire bounded map, session, method name, existence and declared operation before dispatch; the method handler validates its documented argument types, keys, ranges and application state before invoking application code. Unknown methods and disallowed operations execute no handler. No remote code, pointer or C++ symbol lookup is permitted.
+
+```cddl
+method-name = tstr .size (1..24)
+method-count-response = {"sid": session-id, "count": 0..65535}
+method-info-request = {"sid": session-id, "index": 0..65535}
+method-info-response = {
+  "sid": session-id,
+  "name": method-name,
+  "ops": 1 / 2
+}
+method-value = int / bool / tstr / bstr
+method-call-request = {
+  "sid": session-id,
+  "method": method-name,
+  * tstr => method-value
+}
+method-call-response = {
+  "sid": session-id,
+  * tstr => method-value
+}
+```
+
+The additional map entries must obey the reserved-key rule, duplicate-key rejection, documented method schema and packet bounds. The initial typed API supports integer, Boolean, bounded text and byte-string values; more complex argument/result types require an explicitly designed extension, not automatic native C++ serialization. METHOD_COUNT uses the session map.
+
+Example CALL (2/write), excluding the SMP header:
+
+- Request: `{"sid":h'0123456789ABCDEF',"method":"setThreshold","value":42}`
+- Successful response: `{"sid":h'0123456789ABCDEF'}`
+
+A read method such as "getThreshold" may return `{"sid":h'0123456789ABCDEF',"value":42}`. The host never sends function addresses or numeric method indices to CALL.
+
+The group 66 error code 1 (BAD_METHOD) denotes an unknown method name or descriptor index. Codes 2–255 are reserved for PinBridge. Application-defined method errors may use codes 256–65535, with meanings documented in the method contract; the host interprets them in the context of the invoked method. Malformed request maps, a disallowed SMP operation, oversized messages and other dispatcher failures use standard SMP errors. Argument validation by the handler may return a standard invalid-argument error or a documented method-specific error; stale/missing sessions use group 65 NO_SESSION. All existing timeout, no-blind-replay, message-size and cooperative execution rules apply, including the possibility of a side effect before an application error or lost response.
 
 ## 5. Resource identifiers and capabilities
 
@@ -322,9 +371,9 @@ Group-specific errors for the proposed GPIO contract (group 64):
 | 8 | FAILED | Provider operation failed or returned an invalid result/status. |
 | 9 | BUSY | Provider is temporarily unable to perform the operation. |
 
-For a private stateful command with a missing or mismatched session token, return the group 65 error code 1 (NO_SESSION), including for a GPIO or application request. For an unknown private service queried through metadata, use standard MGMT_ERR_ENOENT. A group-specific SMP v2 error has the diagnostic form `{"err":{"group":64,"rc":3}}`; the host interprets the pair, not a global numeric code. SMP envelope errors use the standard top-level `rc`.
+For a private stateful command with a missing or mismatched session token, return the group 65 error code 1 (NO_SESSION), including for a GPIO, named method or application service request. For an unknown private service queried through metadata, use standard MGMT_ERR_ENOENT. A group-specific SMP v2 error has the diagnostic form `{"err":{"group":64,"rc":3}}`; the host interprets the pair, not a global numeric code. SMP envelope errors use the standard top-level `rc`.
 
-Validate transport and header, group/operation/command, CBOR shape and session, resource name syntax and existence, argument values and declared capability, and ensure enough response capacity before dispatch. Return only one error. Invalid requests never execute a callback. The provider validates application-specific state and any further input constraints before side effects. On success, a digital or analogue read must return a value within the corresponding range; an invalid result or unknown callback status maps to FAILED. A callback failure may have side effects; a missing response never proves an operation did not execute.
+For GPIO requests, validate transport and header, group/operation/command, CBOR shape and session, resource name syntax and existence, argument values and declared capability, and ensure enough response capacity before dispatch. Return only one error. Invalid requests never execute a callback. The provider validates application-specific state and any further input constraints before side effects. On success, a digital or analogue read must return a value within the corresponding range; an invalid result or unknown callback status maps to FAILED. A callback failure may have side effects; a missing response never proves an operation did not execute.
 
 ## 9. Timeouts, communication failures and recovery
 
@@ -335,9 +384,9 @@ The host uses configurable timeouts (suggested initial values: 500 ms ordinary r
 - Report failure and invalidate cached state; an absent acknowledgement does not prove the mutation failed.
 - Do not send ordinary commands into an unsynchronized stream and do not automatically replay GPIO or application mutations.
 - Reestablish framing/synchronization and repeat echo, parameters, metadata, service checks and fresh session establishment. Discard mismatched response headers or tokens.
-- Rediscover resource names and capabilities. The application explicitly chooses whether to invoke supported configuration or release callbacks or otherwise reconcile its state.
+- Rediscover registered resource names/capabilities and method names/operations. The application explicitly chooses whether to invoke supported configuration or release callbacks or otherwise reconcile its state.
 
-Session establishment and discovery alone invoke no resource callbacks and do not reset application services. A host must not assume a reconnect or an unsuccessful call implies a safe electrical state.
+Session establishment and discovery alone invoke no resource or method callbacks and do not reset application services. A host must not assume a reconnect or an unsuccessful call implies a safe electrical state.
 
 There is no mandatory heartbeat or communication-loss watchdog in v2.0. Resource state may persist after disconnection; reopening a serial port may independently reset the controller. An application-local watchdog or fail-safe policy is the sketch's responsibility, not a built-in GPIO operation.
 
@@ -368,6 +417,7 @@ Each successful response includes the session token. No MODE is necessary for th
 - Verify fixed-function reads and writes without MODE, optional mode initialization (including default output value), explicit cleanup, and normalized analogue/PWM limits. Use a debounced or otherwise processed input to verify that host polling does not control the provider's sampling schedule.
 - Verify registration, begin/end, session replacement, disconnect and reconnect never dispatch resource callbacks, and that other resources and application services remain independent.
 - Verify timeout and reconnect recovery without automatic mutation replay, explicit host mappings and no dependence on the physical board pin layout.
+- Verify named method registration, discovery, read/write classification, dispatch with zero or multiple bounded arguments and return fields, reserved-key rejection, invalid arguments and application errors. An unregistered method, stale session, unsupported operation or discovery request must not invoke application code. Group 66 is omitted when no methods are registered.
 - Exercise the Nano message-size and resource limits and the cooperative servicing budget; measure SRAM, including worst-case stack usage, with the target number of resource registrations.
 
 ## 12. Excluded from the initial profile

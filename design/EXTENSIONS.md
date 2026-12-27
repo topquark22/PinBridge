@@ -2,11 +2,11 @@
 
 **Status:** Draft, for review before implementation.
 
-**Resource architecture revision:** Custom service registration and dispatch remain as described here. The proposed v2.0 contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) supersedes this document's built-in GPIO, board-profile/backend and pin reservation/ownership provisions. Group 64 is present only for explicitly registered named resources; application services and resource callbacks remain independent, and all hardware ownership and cleanup belong to the sketch.
+**Resource architecture revision:** The proposed v2.0 contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) replaces the physical-pin GPIO service with explicitly registered named resources (group 64) and adds individual named application methods (group 66). Custom application service registration and dispatch remain available. All hardware ownership and cleanup belong to the sketch.
 
-[REQUIREMENTS.md](REQUIREMENTS.md), [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) define PinBridge as a lightweight SMP-compatible server for discoverable embedded-controller services. [PLATFORMS.md](PLATFORMS.md) defines the board-profile and platform-backend boundaries.
+[REQUIREMENTS.md](REQUIREMENTS.md), [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) define PinBridge as a lightweight SMP-compatible server for discoverable embedded-controller services. [PLATFORMS.md](PLATFORMS.md) describes platform and transport portability; its former GPIO profile and backend provisions are superseded.
 
-Version 1.0 shall be designed with this separation of responsibilities from the outset. A minimal custom service registration and dispatch mechanism is part of the initial design, but no specific sensor or radio service implementation is required for the first prototype.
+Version 2.0 shall retain this separation of responsibilities. Minimal named method and custom service registration and dispatch mechanisms are part of the design, but no specific sensor or radio service implementation is required for the first prototype.
 
 ## 1. Architectural boundary
 
@@ -20,28 +20,28 @@ Host application (e.g. Raspberry Pi Python application)
                 SMP transport/framing
                           |
                   SMP/CBOR dispatcher
-                  /       |         \
-          Discovery     GPIO     Registered application
-          and metadata service      service groups
-                          |          |
-                   Platform backend  Surrounding sketch
-                          |          |
-                    Board GPIO       Sensor/radio/device library
-                                     |
-                                  Hardware
+               /        |        |        \
+      Discovery      Named     Named     Registered
+      and metadata   resources methods   service groups
+                        |        |        |
+                       Registered sketch callbacks
+                                 |
+                       Application objects/libraries
+                                 |
+                      Hardware or software state
 ```
 
 The transport adapter handles connection-specific input and output. The SMP framing layer handles serial encoding, fragment reassembly, size limits, CRC and transmission. The common SMP dispatcher validates the envelope, correlates requests and responses and checks the session, then routes each validated request to the registered group and command handler. The CBOR layer provides bounded payload processing. These layers shall not contain sensor-, radio-, device- or board-specific application logic.
 
-Standard SMP management and enumeration groups provide basic connection and discovery operations. The PinBridge metadata group reports the selected board, application identity and service interface versions, and establishes the logical application session. The GPIO group implements generic pin discovery, MODE, READ, WRITE, ANALOG, PWM, RELEASE and RESET, with a board-specific platform backend.
+Standard SMP management and enumeration groups provide basic connection and discovery operations. The PinBridge metadata group reports device information, application identity and service interface versions, and establishes the logical application session. The GPIO group discovers named logical resources and invokes their expressly registered operation callbacks. The named method group discovers and invokes individual registered application methods with arbitrary application-defined semantics. Neither group accesses GPIO or other peripherals directly.
 
 An application service handler implements a higher-level operation defined by the surrounding sketch or a library. It may call existing Arduino libraries, use peripherals, or inspect values computed by the sketch. It shall not implement serial input or output.
 
-A minimal fixed registry and bounded dispatcher suffice. A class hierarchy, dynamic loading, virtual dispatch and heap allocation are not required. GPIO is enabled by default for dedicated bridges but may be omitted for a controller serving applications only.
+A minimal fixed registry and bounded dispatcher suffice. A class hierarchy, dynamic loading, virtual dispatch and heap allocation are not required. GPIO and named methods are exposed only when the respective registry is nonempty; a controller can expose either, both or neither, independently of custom groups.
 
 ## 2. Application services
 
-A service is a discoverable SMP management group with an independent, versioned interface contract and explicitly defined command IDs. The numeric group ID is scoped to the controller's registered groups; the stable service identity is independent of that numeric assignment.
+An application can expose individual named methods without managing SMP group or command IDs (Section 4.5). For a reusable interface with multiple independently versioned commands, it may instead register a custom service. A custom service is a discoverable SMP management group with an independent, versioned interface contract and explicitly defined command IDs. The numeric group ID is scoped to the controller's registered groups; the stable service identity is independent of that numeric assignment.
 
 Examples:
 
@@ -64,11 +64,11 @@ A service descriptor declares:
 
 - A numeric SMP group ID assigned by the sketch or library integration.
 - A stable ASCII contract name from a project-controlled namespace, such as `org.example.thermo55`.
-- A major/minor interface version independent of the PinBridge library, application, SMP envelope and board profile versions.
+- A major/minor interface version independent of the PinBridge library, application, SMP envelope and named method contract versions.
 - The supported command IDs and whether each supports SMP read, write, or both.
 - A handler and optional context for the surrounding sketch.
 
-Group 64 is the PinBridge GPIO service, 65 is PinBridge metadata/session, and 66–255 are reserved for future PinBridge service definitions. Application/library groups use 256–65535 under the initial allocation convention. These are not globally assigned SMP group numbers. Duplicate or otherwise conflicting group assignments are rejected at registration time; independent libraries may choose different numeric groups when combined on a device. If multiple instances of the same contract are needed, give each a distinct group ID and an application-defined instance association; do not guess an instance on the host.
+Group 64 is the PinBridge GPIO service, 65 is PinBridge metadata/session, 66 is the named method service, and 67–255 are reserved for future PinBridge service definitions. Application/library groups use 256–65535 under the initial allocation convention. These are not globally assigned SMP group numbers. Duplicate or otherwise conflicting group assignments are rejected at registration time; independent libraries may choose different numeric groups when combined on a device. If multiple instances of the same contract are needed, give each a distinct group ID and an application-defined instance association; do not guess an instance on the host.
 
 Use standard SMP group 10 enumeration to discover group IDs and PinBridge metadata group 65 command 2 to retrieve each private group's contract name and version. This permits a host adapter that knows a contract to locate it despite a locally assigned group number. It does not automatically teach arbitrary command semantics to an unknown host.
 
@@ -132,7 +132,7 @@ A function pointer and optional context pointer are sufficient. The sketch can r
 - Registration shall not allocate memory or configure pins. The descriptor, name, handler and context shall remain valid for the lifetime of the registration; string literals and static application objects are the expected usage.
 - Registrations persist across end() and begin() of the same controller instance.
 - Dynamic registration, removal and downloadable code or schemas are not needed initially. Bounded runtime group discovery is required.
-- The default GPIO group can be disabled before begin() for application-only controllers. Standard SMP echo, parameters, enumeration and PinBridge metadata/session handlers remain available.
+- The GPIO and named method groups are absent if their respective registries are empty. Standard SMP echo, parameters, enumeration and PinBridge metadata/session handlers remain available.
 
 ### 4.2 Request view
 
@@ -165,13 +165,37 @@ The handler returns a status, not preformatted protocol data. The dispatcher tra
 
 Application-level device failures do not necessarily imply that an operation had no side effects. Each service must document its failure semantics. A transaction sequence number is not a guarantee of exactly-once execution, and the host must not automatically replay a timed-out application mutation.
 
+### 4.5 Registering individual named methods
+
+For an application that simply needs to invoke one or more arbitrary sketch-defined operations, requiring the sketch to allocate and dispatch custom SMP groups is unnecessary. The named method service in [PROTOCOL.md](PROTOCOL.md) Section 4.4 provides a lightweight alternative, independent of GPIO resources and of custom groups.
+
+```cpp
+struct MethodDescriptor {
+  const char* name;
+  uint8_t operations;
+};
+
+// Proposed PinBridge method:
+bool registerMethod(const MethodDescriptor& descriptor,
+                    ServiceHandler handler,
+                    void* context = nullptr);
+```
+
+The descriptor declares one stable name and either `ServiceRead` (1) for a read-only operation or `ServiceWrite` (2) for an operation that may mutate application state. Names are unique within the method registry; no resource, group or command ID is required. The handler is the same callback type used by `registerService()`, with the same fixed-memory, pre-start registration, descriptor/context lifetime and cooperative execution rules. The registry has a bounded build-time capacity and a method can be discovered by name and declared operation. It is not an automatic catalogue of every function in the sketch.
+
+The dispatcher handles session and method selection, validates the bounded CBOR map, and supplies a read-only view of only the method arguments (not the reserved `sid` or `method` fields). A method handler validates its complete argument contract, including field count, expected names, types and ranges, before calling its application function. A handler may call a free function, a static method or an instance method through an optional object context pointer; it may ignore the request for a zero-argument method after validating it. The reply builder writes typed result fields, or none for a void operation. It is not necessary to generate a custom service dispatcher or use an inheritance hierarchy.
+
+The initial argument and result types are the same bounded integer, Boolean, text and byte-string types available through `ServiceRequest` and `ServiceReply`. Arbitrary C++ signatures may be adapted explicitly; the server does not dynamically invoke C++ function addresses, inspect native argument layouts, derive schemas from signatures or marshal arbitrary objects. Additional typed convenience wrappers may be considered separately without changing the wire interface.
+
+Method-specific schemas and application error codes (256–65535) are part of the sketch's documented application contract identified by its name/version. The host discovers the method names and read/write classification but must know the argument and result semantics before invoking a method. The group 66 interface version identifies the generic discovery and CALL protocol, not the application-specific signatures. A method schema can evolve with the application version; incompatible changes must be identified as such. Packet bounds, prior validation, response-builder error behavior and side-effect uncertainty apply as for custom services.
+
 ## 5. Cooperative execution
 
-Service handlers execute synchronously in the ordinary PinBridge update() context, not in an interrupt handler or worker thread. Simple peripheral transactions may be completed immediately if they have bounded execution time compatible with regular serial servicing.
+Named method and custom service handlers execute synchronously in the ordinary PinBridge update() context, not in an interrupt handler or worker thread. Simple peripheral transactions may be completed immediately if they have bounded execution time compatible with regular serial servicing.
 
 Long-running work shall be driven by the surrounding sketch's cooperative application logic. A service can return a cached measurement, initiate an operation, or report its status without blocking until completion.
 
-A future service may define START, STATUS and RESULT operations, where appropriate, for a host to initiate and poll a longer operation. Version 1.0 does not need an event system and does not require unsolicited messages.
+A future service may define START, STATUS and RESULT operations, where appropriate, for a host to initiate and poll a longer operation. Version 2.0 does not need an event system and does not require unsolicited messages.
 
 The application loop remains conceptually simple:
 
@@ -184,34 +208,34 @@ void loop() {
 
 A future RF24 service can use the existing RF24 library and keep radio timing and state on the microcontroller. A temperature service can maintain readings locally and respond quickly with the most recent result. The SMP protocol does not prescribe either service's internal scheduling.
 
-## 6. Pin reservations and application ownership
+## 6. Application ownership
 
-An application service shall operate only on pins and peripherals owned by the surrounding sketch. The sketch reserves the relevant pins using the Arduino public API before enabling remote GPIO operation.
+The sketch owns all pins, peripherals and application state used by resource, method or service callbacks. For example, an integrated Nano/nRF24L01 board with CE on D10, CSN on D9 and SPI on D11–D13 need not reserve these pins with PinBridge: no GPIO resource is exposed unless expressly registered by the sketch. Any shared hardware access among its own callbacks must be coordinated by the application.
 
-For example, an integrated Nano/nRF24L01 board with CE on D10, CSN on D9 and SPI on D11–D13 must reserve the radio-related pins if its RF24 service uses them. A standard GPIO command directed at any of those pins is rejected rather than allowed to disrupt the radio transaction.
-
-Reservation is independent of service registration. PinBridge does not infer a service's electrical wiring or automatically reserve its pins. Board and transport reservations cannot be removed by a sketch. Discovered GPIO descriptors reflect current reservations.
-
-A GPIO RESET releases only pins claimed by the GPIO service. It shall not reset a service, unregister it or change the service's application reservations. If a service needs a reset operation of its own, it must define and document one explicitly. Session establishment and discovery shall not reset any service or configure GPIO.
+There is no implicit GPIO RESET, release, resource callback or application method execution during startup, shutdown, discovery, session establishment or reconnect. If an application requires a reset or coordinated cleanup, it can register a named method or a custom service command with an explicit contract.
 
 ## 7. Host-side design implications
 
-A host such as PyPinBridge should expose two distinct interfaces over a shared SMP client:
+A host such as PyPinBridge should expose complementary interfaces over a shared SMP client:
 
-- The Raspberry Pi GPIO compatibility API, which translates BCM/BOARD pin numbers into discovered logical pin IDs and invokes the GPIO service.
+- The native resource API, which accesses registered GPIO resources by name.
+- The Raspberry Pi GPIO compatibility API, which translates BCM/BOARD pin numbers into explicitly mapped resource names and invokes the GPIO service.
+- A named method client, which discovers the application's named methods and invokes them with documented named arguments, independently of GPIO or custom group IDs.
 - An application service client, which locates a registered service by known contract identity/version and invokes its documented commands without involving the GPIO pin map.
 
-A possible future Python convenience call is:
+Possible future Python convenience calls are:
 
 ```python
+bridge.call("setThreshold", {"value": 42})
+result = bridge.call("getThreshold")
 result = bridge.service("org.example.thermo55").read(0)
 ```
 
 This is an illustrative host API, not a new protocol command. Higher-level Python adapters can convert raw service results into meaningful values or device-specific objects. PinBridge itself does not need a Python library for each service. The host must use an explicit selection if more than one matching service instance exists.
 
-Both interfaces must share the same transport, session, SMP sequence identifiers, timeout handling and serialization of outstanding requests. They shall not open competing independent serial connections to the same controller.
+All interfaces must share the same transport, session, SMP sequence identifiers, timeout handling and serialization of outstanding requests. They shall not open competing independent serial connections to the same controller.
 
-Protocol-version checking, service contract compatibility, resynchronization and no-blind-replay behaviour remain applicable to both interfaces.
+Protocol-version checking, service contract compatibility, resynchronization and no-blind-replay behaviour remain applicable to all interfaces. The named method client checks the method service contract, application contract and discovered operation before selecting SMP read or write for CALL.
 
 ## 8. Requirements for the initial implementation
 
@@ -219,13 +243,13 @@ The first implementation shall preserve the following architectural boundaries:
 
 1. Transport adapter and SMP serial framing are independent of individual command semantics.
 2. The dispatcher validates the envelope and routes requests to registered group/command handlers.
-3. GPIO ownership, mode and hardware operations are independent of SMP and CBOR data representation.
+3. All hardware operations, resource state and application method bodies belong to the sketch and are independent of SMP and CBOR data representation.
 4. Built-in and application handlers return structured success, result or error information to a common response path.
 5. The implementation avoids assumptions that all commands contain a GPIO pin argument or that all responses represent a GPIO value.
-6. The Arduino sketch retains ownership of its main loop and any reserved peripherals.
+6. The Arduino sketch retains ownership of its main loop and all peripherals.
 7. The Python companion's SMP transport/client is separate from its GPIO numbering and compatibility layer.
-8. Board profile and platform backend are independent of the dispatcher and application service model.
-9. A minimal registered application service can be discovered and invoked using an independent SMP client without adding a peripheral driver or altering the engine.
+8. Transport portability is independent of the dispatcher and the resource, method and application service model.
+9. A minimal registered application service and an individual named application method can each be discovered and invoked using an independent SMP client without adding a peripheral driver or altering the engine.
 10. Additional static SRAM, flash and worst-case stack use shall be measured on Nano; fixed registry/buffer limits shall be adjusted if required.
 
 ### 8.1 Additional transports (future)
@@ -243,4 +267,4 @@ SMP framing, CRC and a logical session token do not authenticate a peer or autho
 - Service group allocation guidance for additional libraries and multiple instances.
 - Whether unsolicited service events or additional transports are useful after the initial polling model is proven.
 
-The architecture is defined now; the first version remains a small SMP-compatible server with GPIO and demonstrable custom-service registration, not a collection of application peripheral drivers.
+The architecture remains a small SMP-compatible server with explicitly registered resources, named application methods and custom services, not a collection of application peripheral drivers.

@@ -6,7 +6,7 @@ This document specifies the proposed Arduino-facing C++ interface for the PinBri
 
 ## 1. Design objectives
 
-- Keep the Arduino API small while requiring the sketch to explicitly register every logical GPIO resource it exposes and every custom service.
+- Keep the Arduino API small while requiring the sketch to explicitly register every logical GPIO resource, named application method and custom service it exposes.
 - Bring up the classic ATmega328P Nano first, and design for the Nano/Uno, XIAO SAMD21, XIAO MG24 and NodeMCU V3 portability targets described in [PLATFORMS.md](PLATFORMS.md).
 - Keep the shared controller independent of CPU architecture, the selected Arduino serial class, board pin layouts and GPIO implementation.
 - Allow PinBridge to coexist with an ordinary Arduino application without taking ownership of any pins or other hardware resources.
@@ -29,6 +29,17 @@ struct ServiceDescriptor;
 class ServiceRequest;
 class ServiceReply;
 struct ServiceStatus;
+
+enum : uint8_t {
+  ServiceRead = 1,
+  ServiceWrite = 2
+};
+
+struct MethodDescriptor {
+  const char* name;
+  uint8_t operations;
+};
+
 using ServiceHandler = ServiceStatus (*)(const ServiceRequest& request,
                                         ServiceReply& reply,
                                         void* context);
@@ -79,6 +90,9 @@ public:
   bool setApplicationInfo(const char* name, const char* version);
   bool registerResource(const ResourceDescriptor& descriptor,
                         void* context = nullptr);
+  bool registerMethod(const MethodDescriptor& descriptor,
+                      ServiceHandler handler,
+                      void* context = nullptr);
   bool registerService(const ServiceDescriptor& descriptor,
                        ServiceHandler handler,
                        void* context = nullptr);
@@ -88,10 +102,11 @@ public:
 };
 ```
 
-There are three groups of public functionality:
+There are four groups of public functionality:
 
 - **Lifecycle:** initialize the SMP server, service incoming requests, and stop it.
 - **Service configuration:** declare application identity and explicitly register additional SMP command groups before initialization.
+- **Method registration:** expose individual sketch-defined operations by name, using the bounded service handler interface rather than allocating a custom SMP group or command ID. Group 66 is enabled only when a method is registered.
 - **Resource registration:** declare named GPIO resources and their callbacks before initialization. Group 64 is enabled only when at least one resource is registered.
 
 Even a dedicated bridge must register its resources explicitly. The old `enableGPIO()`, `reservePin()`, `unreservePin()`, `isReserved()`, `isClaimed()`, `releasePin()` and `releaseAll()` methods are removed from the proposed v2 API. There is no automatic board GPIO exposure or compatibility adapter inside PinBridge.
@@ -132,9 +147,9 @@ Initialize PinBridge and start its SMP server.
 - Return `false` if the controller is already active, the requested baud rate is unsupported or the selected adapter cannot initialize safely. A failed call shall not disturb an existing active controller.
 - Start the selected transport adapter; use the protocol's 8N1 serial configuration for UART-backed transports. Native USB CDC must not wait indefinitely for the host to open the port.
 - Clear framing, CBOR, transaction, session and reply state.
-- Validate registered group IDs, resource and service descriptors and bounded registry capacity before activating the server.
-- Activate the standard SMP echo, parameter and enumeration handlers, the PinBridge metadata/session group and registered services (including group 64 only if the resource registry is nonempty). Do not send unsolicited startup text or a READY notification.
-- Do not execute any resource callback, initialize application hardware or modify resource state. Hardware initialization belongs to the sketch, before exposing the corresponding resource to the host.
+- Validate registered group IDs, resource, method and service descriptors and bounded registry capacities before activating the server.
+- Activate the standard SMP echo, parameter and enumeration handlers, the PinBridge metadata/session group and registered services (including group 64 only if the resource registry is nonempty and group 66 only if the method registry is nonempty). Do not send unsolicited startup text or a READY notification.
+- Do not execute any resource or method callback, initialize application hardware or modify resource state. Hardware initialization belongs to the sketch, before exposing the corresponding resource to the host.
 
 A successful result means the Arduino controller is initialized. It does not mean that a host has connected, synchronized, discovered services, accepted their interface versions or established a logical session.
 
@@ -175,10 +190,10 @@ void end();
 
 Stop the controller and shut down its selected transport adapter.
 
-- Do not invoke any resource callback or change resource state; the sketch is responsible for any hardware cleanup.
+- Do not invoke any resource or method callback or change resource state; the sketch is responsible for any hardware cleanup.
 - Discard incomplete frames, pending replies and the active session token.
 - Stop the serial interface and mark the controller inactive.
-- Preserve the configured application identity and registered resources and services, allowing the same instance to be initialized again.
+- Preserve the configured application identity and registered resources, methods and services, allowing the same instance to be initialized again.
 
 Calling `end()` on an inactive controller has no effect.
 
@@ -188,7 +203,23 @@ The application must call `end()` before destroying or reusing an active control
 
 ### 3.5 Service configuration
 
-The controller advertises a default application identity and no GPIO resources. Before `begin()`, the sketch may set its own application name/version, register resource descriptors and register custom service groups. These operations return false on invalid data, identifier collision, exhausted capacity or an active controller; a failed operation leaves existing configuration unchanged. A successful call does not configure hardware. The registered descriptors, name strings, callbacks and optional context shall remain valid until the controller is destroyed. No dynamic registration while active or arbitrary remote invocation of Arduino functions is permitted. See [EXTENSIONS.md](EXTENSIONS.md) for the custom service descriptor, callback and payload contracts. Custom service registrations are independent of the GPIO resource registry.
+The controller advertises a default application identity and no GPIO resources or named methods. Before `begin()`, the sketch may set its own application name/version, register resource descriptors, named methods and custom service groups. These operations return false on invalid data, identifier collision, exhausted capacity or an active controller; a failed operation leaves existing configuration unchanged. A successful call does not configure hardware. The registered descriptors, name strings, callbacks and optional context shall remain valid until the controller is destroyed. No dynamic registration while active or invocation of unregistered Arduino functions is permitted. See [EXTENSIONS.md](EXTENSIONS.md) for the custom service descriptor, callback and payload contracts. Named method and custom service registrations are independent of the GPIO resource registry.
+
+### 3.6 registerMethod()
+
+```cpp
+bool registerMethod(const MethodDescriptor& descriptor,
+                    ServiceHandler handler,
+                    void* context = nullptr);
+```
+
+Register an individual application operation with a name and a callback before `begin()`. The descriptor's `operations` field must be either `ServiceRead` or `ServiceWrite`, according to whether the operation can have application-observable side effects. The name has the same syntax and length limits as a resource name, but method names are unique within their own registry. No custom numeric group or command ID is necessary. The optional context allows a static adapter to invoke a member function of an existing application object. A plain function can be registered using the same callback interface.
+
+Registration returns false without modifying existing registrations on an invalid descriptor, duplicate name, null handler, exhausted method capacity or active controller. Descriptors, names and contexts follow the same lifetime rules as resource registrations. The bounded method registry persists across `end()` and `begin()`; its capacity is a build-time choice to be measured on the Nano. Registration and discovery shall never invoke a method.
+
+The handler uses the existing `ServiceRequest`, `ServiceReply` and `ServiceStatus` types. It receives only method-specific argument fields, validates them, invokes its application operation, and writes any result fields. The handler may invoke any appropriate existing code, including methods of application objects, without PinBridge knowing its native function signature. C++ functions with arbitrary signatures need a callback adapter to translate the bounded CBOR fields into typed parameters and results. No C++ reflection, automatic native argument marshalling, or invocation by function address is required.
+
+See [PROTOCOL.md](PROTOCOL.md) Section 4.4 and [EXTENSIONS.md](EXTENSIONS.md) for the wire, method handler and error contracts.
 
 ## 4. Resource registration
 
@@ -371,15 +402,70 @@ void loop() {
 
 Only the sketch uses GPIOUtils; no change to GPIOUtils and no dependency on it in PinBridge is required. Host READ requests for "button" receive the debounced value, not a direct sample of Arduino pin 2. The application can choose active-low or active-high logical semantics within the callback. Its regular sampling continues even if the host is disconnected.
 
-### 7.3 Integrated peripheral boards
+### 7.3 Exposing an application method
+
+This illustrative sketch registers a method on an application object rather than a GPIO resource. The object remains entirely private to the application; the callback validates and translates the arguments.
+
+```cpp
+#include <PinBridge.h>
+
+class Controller {
+public:
+  void setThreshold(uint16_t value) {
+    threshold_ = value;
+  }
+
+private:
+  uint16_t threshold_ = 0;
+};
+
+PinBridge bridge;
+Controller controller;
+bool ready = false;
+
+ServiceStatus setThreshold(const ServiceRequest& request,
+                           ServiceReply&,
+                           void* context) {
+  uint64_t value;
+  if (request.fieldCount() != 1
+      || !request.getUInt("value", value)
+      || value > 1023) {
+    return ServiceStatus::serviceError(256);
+  }
+
+  static_cast<Controller*>(context)->setThreshold(
+      static_cast<uint16_t>(value));
+  return ServiceStatus::ok();
+}
+
+static const MethodDescriptor setThresholdMethod = {
+  "setThreshold", ServiceWrite
+};
+
+void setup() {
+  ready = bridge.setApplicationInfo("ThresholdDemo", "1.0.0")
+       && bridge.registerMethod(setThresholdMethod, setThreshold, &controller)
+       && bridge.begin();
+}
+
+void loop() {
+  if (ready) {
+    bridge.update();
+  }
+}
+```
+
+The method's application contract defines a single unsigned integer argument "value" in the range 0–1023, no result fields, and application error 256 for invalid arguments. The host invokes "setThreshold" with that argument. A method returning a value can write it using, for example, `reply.putUInt("value", value)`. No GPIO group is required in this sketch.
+
+### 7.4 Integrated peripheral boards
 
 A sketch using an integrated RF24 module does not have to reserve CE, CSN or SPI pins with PinBridge. Those pins are not exposed unless the sketch explicitly registers resources accessing them. The application may instead register a custom RF24 service with its own command schema. Actual pin selection and contention with transport or application hardware remain application concerns.
 
 ## 8. Resource and execution constraints
 
 - Fixed-size request and reply storage, compatible with the board's advertised decoded SMP message capacity (initial target 128 bytes including the SMP header on Nano). Incremental Base64/CRC processing shall avoid retaining a full encoded copy of the message.
-- A bounded, compact resource registry containing non-owning descriptor and context references; no per-pin ownership or mode state.
-- No dynamic allocation in PinBridge initialization, parsing, CBOR processing, service registration or request processing. Use a bounded CBOR reader/writer rather than a tree of heap-allocated values; its internal backend shall be TinyCBOR, using the existing Arduino port as a starting point (see [PLATFORMS.md](PLATFORMS.md)). Do not expose TinyCBOR types or require its global Arduino wrapper in the public API.
+- Bounded, compact resource and method registries containing non-owning descriptors, handlers and context references; no per-pin ownership or mode state. Measure combined service, resource and method capacity against the Nano SRAM and stack budgets.
+- No dynamic allocation in PinBridge initialization, parsing, CBOR processing, resource, method or service registration or request processing. Use a bounded CBOR reader/writer rather than a tree of heap-allocated values; its internal backend shall be TinyCBOR, using the existing Arduino port as a starting point (see [PLATFORMS.md](PLATFORMS.md)). Do not expose TinyCBOR types or require its global Arduino wrapper in the public API.
 - No unbounded queues, per-request heap allocations, worker threads or background tasks.
 - No GPIO or timer configuration, ADC conversion, PWM implementation or hardware state tracking in PinBridge. The resource provider implements any application-specific conversions, timing and hardware settings; the protocol supplies only normalized values and duty arguments.
 - Do not use an interrupt service routine to parse commands or dispatch the public API.
@@ -392,7 +478,7 @@ The provisional target is at most 512 bytes of additional static SRAM for PinBri
 
 Local registration/configuration operations and `begin()` return Boolean success or failure, as documented above. No Arduino-side exceptions or dynamically allocated error objects are required.
 
-Wire protocol failures are reported using SMP v2 error responses in PROTOCOL.md. A custom service handler returns a structured status; it does not build an SMP error envelope or write to the transport.
+Wire protocol failures are reported using SMP v2 error responses in PROTOCOL.md. A named method or custom service handler returns a structured status; it does not build an SMP error envelope or write to the transport.
 
 The public API does not promise that a resource's current electrical state is safe for a particular circuit. Hardware initialization and cleanup, error handling after provider dispatch, and the consequences of a local reset or power loss belong to the provider and sketch.
 
@@ -405,7 +491,7 @@ The initial Arduino API does not expose:
 - Direct SPI, I2C or RF24 transaction methods.
 - Built-in physical GPIO adapters, custom pin factories or Raspberry Pi numbering methods.
 - An arbitrary `Stream` without the adapter contract, wireless transports, simultaneous controllers, or concurrent access.
-- Downloadable or dynamically registered schemas/services and unsolicited notifications. Bounded pre-start service and resource registration, application metadata and resource capability enumeration are part of version 2.0.
+- Downloadable or dynamically registered schemas/services and unsolicited notifications. Bounded pre-start service, resource and method registration, application metadata and resource/method enumeration are part of version 2.0.
 - Built-in PWM generation, additional wire-level ADC/PWM resolutions and input pull-down modes.
 
 These features may be designed separately when the initial library and its host counterpart are working reliably.
