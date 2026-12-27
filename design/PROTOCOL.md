@@ -1,159 +1,199 @@
-# PinBridge — Serial Protocol
+# PinBridge — SMP Protocol Profile
 
 **Status:** Draft, for review before implementation.
 
-**Protocol version:** 1.0
+**PinBridge interface release:** 1.0 (proposed)
 
-This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. It implements the initial scope in [REQUIREMENTS.md](REQUIREMENTS.md). It does not specify either library's public programming interface.
+This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. It replaces the earlier proposed ASCII serial protocol; no legacy compatibility is required because the earlier protocol was never implemented.
+
+PinBridge adopts the [MCUmgr Simple Management Protocol (SMP)](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_protocol.html), the [SMP transport specification](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_transport.html), [CBOR (RFC 8949)](https://www.rfc-editor.org/rfc/rfc8949.html) and [CDDL (RFC 8610)](https://www.rfc-editor.org/rfc/rfc8610.html). These specifications are authoritative for the envelope, standard commands, transport and data encoding. This document defines the supported subset and proposed PinBridge-specific services, not a new wire protocol.
 
 ## 1. Design principles
 
-- Keep the Arduino implementation small enough for a classic ATmega328P Nano.
-- Use a human-readable ASCII protocol that can be exercised with a serial terminal.
-- Use native Arduino pin identifiers. The firmware does not know about Raspberry Pi BCM or BOARD numbering.
-- Support a single outstanding request at a time.
-- Acknowledge every accepted operation and report rejected operations explicitly.
-- Bound all parsing and buffering. Validate a complete request before changing pin state.
-- Keep hardware timing on the Nano. A serial round trip is not a real-time GPIO operation.
+- Keep the implementation small enough for a classic ATmega328P Nano; no full MCUmgr stack, RTOS or dynamic allocation is required.
+- Treat GPIO as one of several discoverable, independently versioned services.
+- Keep the protocol independent of MCU architecture, native serial classes and Raspberry Pi BCM/BOARD numbering.
+- Use standard SMP framing, transaction correlation and errors. Use bounded CBOR maps for PinBridge service requests and responses.
+- Support one outstanding request at a time. Validate the complete message, command, parameters, session, capability and current state before performing a mutation.
+- Keep hardware timing on the controller. A serial round trip is not a real-time GPIO operation.
 
 ## 2. Serial transport and framing
 
-| Parameter | Value |
+Version 1.0 uses the documented SMP UART/serial (console-framed) transport over USB, either through an external USB-to-UART bridge or native USB CDC.
+
+| Parameter | Initial value |
 |---|---|
-| Baud rate | 115200 |
-| Data bits | 8 |
-| Parity | None |
-| Stop bits | 1 |
+| UART baud rate | 115200 |
+| Data bits / parity / stop bits | 8 / none / 1 |
 | Flow control | None |
-| Character encoding | ASCII |
-| Line terminator | LF (`0x0A`) |
-| Maximum line payload | 63 bytes, excluding an optional CR and the terminating LF |
+| Framing | SMP serial start/continuation markers, Base64 fragments and LF |
+| Integrity | SMP CRC16 |
+| Maximum decoded SMP message on Nano | 128 bytes (8-byte SMP header + up to 120-byte CBOR payload) |
+| Outstanding requests | 1 |
 
-Both endpoints shall emit LF-terminated lines and accept either LF or CRLF. A CR is valid only immediately preceding LF. The host shall not use CR alone as a line terminator.
+Native USB CDC may ignore UART line settings. The serial framing is the same. The official transport specification defines the start/continuation markers, fragmentation limit, total length and CRC calculation, including the two-byte length and two-byte CRC outside the SMP message. Do not invent additional frame fields or use raw unframed SMP for the initial serial transport.
 
-A request is processed only when its complete line has been received. Receiving part of a command, including all its characters except the line terminator, shall not execute it.
+The receive path shall consume fragments incrementally, enforce the configured decoded message limit before storing data, and validate the entire packet, including CRC and exact header/payload length, before dispatch. Fragment length, cumulative length, Base64 decoding, padding and assembly time shall be bounded. Corrupt, truncated or oversized frames shall be discarded and the parser shall recover at a subsequent valid start marker; no partial command may execute. A valid complete request whose response will not fit shall be rejected using the standard SMP message-size error where a response is possible.
 
-Request tokens consist of uppercase ASCII letters, decimal digits and underscores. Spaces separate tokens; multiple consecutive ASCII spaces and leading or trailing ASCII spaces may be accepted. Commands and symbolic arguments are case-sensitive. Tabs, embedded CR, NUL and other characters outside the request alphabet are invalid.
+The buffer limit is a PinBridge resource policy, not a new SMP framing limit. The initial Nano target is 128 bytes for the SMP message, with separate framing scratch space for the length and CRC as necessary. Larger targets may advertise larger bounded capacities. Verify interoperability at exact boundaries with the independent host client (including any conservative allowance for framing bytes made by that client). The maximum size of a serial fragment is independent of the device's total SMP message capacity.
 
-A blank line (including one containing only spaces) is ignored. A line exceeding the maximum length shall be discarded through its terminating LF and shall produce exactly one `LINE_TOO_LONG` error. A malformed line shall not affect the parsing of subsequent lines.
+No arbitrary serial debug text shall share the selected bridge port. Bootloader text or noise may still precede a valid response. The parser shall not interpret it as an application command.
 
-The receive buffer can be fixed-size. There is no need for dynamically allocated strings, a general-purpose serialization format or an unbounded receive queue.
+## 3. SMP requests, responses and transactions
 
-## 3. Requests, responses and transaction identifiers
+### 3.1 Envelope
 
-### 3.1 Request
+Use SMP version 2 (the encoded version field is 1). Its header is eight bytes:
 
-```text
-<id> <command> [<argument> ...]
+| Field | Size |
+|---|---:|
+| Reserved bits, version and operation | 1 byte |
+| Flags | 1 byte |
+| Payload length | 2 bytes |
+| Group ID | 2 bytes |
+| Sequence number | 1 byte |
+| Command ID | 1 byte |
+
+Multi-byte header fields use network byte order. Reserved bits and flags are zero. Read requests use operation 0, read responses 1, write requests 2 and write responses 3. SMP defines their precise encoding and matching rules.
+
+Each request has an 8-bit sequence number allocated by the host. The response echoes it, the group and command IDs, and uses the matching response operation. The host verifies all of these fields and the version before accepting a reply. Sequence numbers wrap as specified by SMP; they are not deduplication keys or proof of exactly-once execution.
+
+The host shall allow only one outstanding request across all services. No automatic retransmission of a potentially executed mutation is permitted. The server need not retain a transaction history.
+
+### 3.2 Payloads and errors
+
+PinBridge private groups use a single CBOR map per request and response, including an empty map when no fields are required. Standard SMP groups use their published payload contracts unchanged. CBOR map examples in this document are diagnostic notation; JSON text is never transmitted.
+
+Use the standard SMP v2 error conventions: top-level `rc` for a nonzero standard management error and `err` containing the group ID and nonzero group-specific return code for private service errors. A successful response omits these error fields. Unknown groups/commands and unsupported versions use the appropriate standard SMP errors. Malformed or corrupted transport frames may be discarded without a response because their request identity is not trustworthy.
+
+For PinBridge-owned groups, reject missing, duplicate, incorrectly typed, out-of-range or unknown request keys before side effects. A future interface version may explicitly permit ignorable extension keys. A host shall tolerate additional documented response fields that do not change the meaning of known fields. Do not deserialize an arbitrary object tree on the microcontroller: use a bounded reader/writer, check lengths and nesting depth, and reject malformed data or trailing items. Required scalar types and bounded sizes are specified by each contract; CBOR integers are not native memory images.
+
+### 3.3 Group allocation
+
+| Group ID | Contract |
+|---:|---|
+| 0 | Standard SMP OS management subset |
+| 10 | Standard SMP enumeration subset |
+| 64 | PinBridge GPIO service v1 |
+| 65 | PinBridge device/profile/session and service metadata v1 |
+| 66–255 | Reserved for future PinBridge-defined service contracts |
+| 256–65535 | Application/library-defined groups (local allocation) |
+
+Only registered groups are exposed. Groups 64 and above are the SMP application-specific range; these assignments are proposed PinBridge project conventions, not globally allocated SMP group IDs. A library's stable contract identity and interface version are distinct from its numeric group assigned on a device. The sketch must prevent collisions when it composes multiple libraries. See [EXTENSIONS.md](EXTENSIONS.md).
+
+## 4. Startup, discovery and synchronization
+
+### 4.1 Standard SMP commands
+
+The initial server implements the following published commands. Refer to [OS management group 0](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_groups/smp_group_0.html) and [enumeration group 10](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_groups/smp_group_10.html) for exact payloads and result/error formats.
+
+| Group | Command ID | Operation | Meaning |
+|---:|---:|---|---|
+| 0 | 0 | read/write | Echo a bounded text string (request `d`, response `r`). |
+| 0 | 6 | read | Communication parameters, including `buf_size` and `buf_count`. |
+| 10 | 0 | read | Number of supported groups. |
+| 10 | 1 | read | List group IDs if the response fits. |
+| 10 | 2 | read | Retrieve one group ID by index, enabling bounded enumeration. |
+| 10 | 3 | read | Optional group details; only expose if implemented within the resource budget. |
+
+An empty CBOR map is sent for standard commands that require no argument. The server reports its supported buffer capacity and bounded transaction resources; the proposed Nano target reports `buf_size: 128` and `buf_count: 1`, subject to the interoperability checks in Section 2. It shall not imply support for pipelining. If group-list or details results would exceed the maximum response, use the standard message-size error and let the host retrieve individual IDs. Group order is stable within a running server instance. Only groups with registered handlers are listed.
+
+The initial implementation does not register standard reset, firmware upload, filesystem, shell, raw memory, or other OS management commands. Group 0 support means the listed subset only.
+
+### 4.2 PinBridge metadata (group 65)
+
+Read commands discover a device and its service contracts. Write command 3 establishes a logical application session. Metadata commands 0–2 and the standard SMP commands do not require a session.
+
+| ID | Operation | Request map | Success response map |
+|---:|---|---|---|
+| 0 | read | `{}` | `{"profile":"AVR_NANO","rev":1,"arch":"AVR","lib":"1.0.0"}` |
+| 1 | read | `{}` | `{"app":"PinBridge","appver":"1.0.0"}` |
+| 2 | read | `{"group":64}` | `{"name":"org.pinbridge.gpio","major":1,"minor":0}` |
+| 3 | write | `{"sid": h'0123456789ABCDEF'}` | `{"sid": h'0123456789ABCDEF'}` |
+
+The group metadata command returns a stable private service contract name and independent interface version for the specified registered private group. Standard groups use the published SMP contracts; no private version identity is invented for them. Unknown groups produce an explicit error.
+
+The profile identifier and revision identify a documented board pin layout and capability contract, not a unique physical device or authenticated identity. Profile IDs and revisions are defined in [PLATFORMS.md](PLATFORMS.md). A profile revision changes when its logical pin identifiers, baseline capabilities or permanent reservations change. Dynamic sketch reservations are reported separately. An unrecognized profile may still expose a compatible application service, but RPi.GPIO emulation requires a verified host mapping.
+
+The `lib` version identifies the PinBridge library release. The application name/version are declared by the sketch. These are separate from the encoded SMP version and private service major/minor versions. A major-version mismatch shall be rejected unless explicitly supported. A host accepting a newer minor version shall use only its known compatible command and field semantics.
+
+Illustrative CDDL for the metadata payloads:
+
+```cddl
+empty = {}
+session-id = bstr .size 8
+group-id = 0..65535
+version-component = 0..65535
+short-text = tstr .size (1..24)
+service-name = tstr .size (1..40)
+
+device-info = {
+  "profile": short-text,
+  "rev": 1..65535,
+  "arch": short-text,
+  "lib": short-text
+}
+application-info = {
+  "app": short-text,
+  "appver": short-text
+}
+service-info-request = {"group": group-id}
+service-info = {
+  "name": service-name,
+  "major": version-component,
+  "minor": version-component
+}
+session = {"sid": session-id}
 ```
 
-The transaction identifier is a decimal integer in the range 1–65535, written without a leading zero. It is allocated by the host and echoed by the controller. Identifier zero is reserved for framing errors that cannot reliably be associated with a request.
+Contract names should use a project-controlled namespace (for example reverse DNS) and are stable across group assignments. The lengths above are UTF-8 byte limits; the profile and contract identifiers use ASCII. Payloads must fit the advertised packet capacity; none is an unbounded descriptor.
 
-The controller does not maintain transaction history or deduplicate requests. An identifier identifies a response; it is not an exactly-once execution guarantee.
+### 4.3 Session establishment and reset detection
 
-The host shall allow only one outstanding request. It shall not pipeline commands. The controller need not remember the preceding transaction identifier after responding.
-
-### 3.2 Successful response
-
-```text
-<id> OK [<result> ...]
-```
-
-An operation without a return value produces only the identifier and `OK`. A value-returning operation includes its result as specified in the command reference.
-
-### 3.3 Error response
-
-```text
-<id> ERR <error_code>
-```
-
-An error response carries the request identifier when it can be parsed reliably. Errors for oversized or invalid-character frames use identifier zero, regardless of their prefix. An invalid or missing identifier also produces an error with identifier zero.
-
-No variable-length human-readable error descriptions are carried on the wire in version 1.0. A host library may translate error codes into diagnostic messages.
-
-### 3.4 Example
-
-In the examples in this document, the prefixes `H>` and `N>` indicate host-to-Nano and Nano-to-host traffic. They are not transmitted. Every displayed message is a separate line.
-
-```text
-H> 1 PING
-N> 1 OK PONG
-H> 2 VERSION
-N> 2 OK 1.0
-H> 3 MODE D2 OUTPUT 0
-N> 3 OK
-H> 4 WRITE D2 1
-N> 4 OK
-```
-
-## 4. Startup, version and synchronization
-
-### 4.1 Controller startup
-
-After initializing its library state and serial interface, the controller shall transmit:
-
-```text
-READY 1.0
-```
-
-This unsolicited notification has no transaction identifier. It indicates that the controller has initialized its PinBridge state and is ready to accept requests. No ordinary GPIO output shall be driven by PinBridge before an explicit mode configuration.
-
-Opening a classic Nano's USB serial port may reset the microcontroller. The host shall accommodate the bootloader and initialization delay. The host must also be able to connect when no reset occurs and the READY notification has already been sent.
-
-While a connection is active, any new READY notification means the host shall invalidate cached pin modes and values, fail any outstanding request, and perform synchronization and a version check again. A READY notification is not a response to any command.
-
-READY is the only unsolicited protocol message in version 1.0.
-
-### 4.2 Synchronization handshake
-
-The initial handshake uses PING with an optional host-generated cookie to distinguish a new reply from stale serial input. The cookie is exactly 16 uppercase hexadecimal digits, treated as an opaque string. A fresh, randomly chosen cookie is recommended for each synchronization attempt. No cryptographic authentication is implied.
+SMP does not require a controller startup announcement. Do not send unsolicited ASCII READY messages.
 
 The host shall:
 
-1. Open and configure the serial port, allowing for any board reset and startup delay.
-2. Ensure that it does not have another outstanding request.
-3. Send the abort marker described below and discard startup text, stale responses and any error it produces while synchronizing.
-4. Send a PING request with a fresh transaction identifier and cookie.
-5. Wait for its matching identifier, `OK PONG` and exact cookie. Other lines do not complete synchronization.
-6. Query VERSION and check the result before issuing any GPIO commands.
+1. Open and configure the serial connection, allowing for bootloader delay, DTR-induced reset or native USB reenumeration.
+2. Discard stale input and incomplete framing state, and perform a standard echo with a fresh host-generated random 16-hex-digit string. Only an exact echo with matching SMP header fields completes this synchronization. On reconnect, wait out or reset any partial-fragment assembly as specified in Section 2.
+3. Read communication parameters and enumerate supported groups. Query device/application and required service metadata and verify versions and mappings.
+4. Establish a fresh host-generated eight-byte logical session token using group 65 command 3 (distinct from the echo string). Verify its echoed value.
+5. Discover the GPIO pin descriptors, if the GPIO service is needed, and explicitly configure the desired pins. Application service discovery does not require a GPIO mapping.
 
-An abort marker is the two bytes `!` followed by LF. The exclamation mark is outside the valid request alphabet. Appending it to an incomplete request therefore invalidates that request rather than accidentally completing it. It does not undo an operation whose complete line has already been received. The error response to the abort marker is discarded during synchronization.
+The controller stores the current session token in RAM; no active token exists after startup or a reset. A successful session establishment replaces the previous token without claiming, releasing or restoring GPIO outputs or resetting application services. Only one logical host session is supported. All GPIO group requests and custom application group requests carry that token in their CBOR map as `sid`. A valid request with an absent or stale token is rejected without dispatching the operation (see Section 8). Successful private stateful replies echo `sid`; the host verifies it as well as the SMP header. Standard SMP management queries continue to use their published maps.
 
-Example:
+This is a reset/stale-session detection aid, not an authentication, authorization or replay-protection mechanism. In particular a peer able to send a session-establishment command can replace the token. The serial connection must be under the local host's control. Wireless transports require a separate security/session design.
 
-```text
-N> READY 1.0
-H> !
-N> 0 ERR BAD_FRAME
-H> 1 PING 0123456789ABCDEF
-N> 1 OK PONG 0123456789ABCDEF
-H> 2 VERSION
-N> 2 OK 1.0
-```
-
-If an attempt fails, the host may retry synchronization with a new cookie and identifier; it shall not retry GPIO mutations as part of this process. If the controller reboots during synchronization, the host starts the handshake again.
-
-The VERSION response is authoritative. A version 1.0 host shall accept version 1.0 and reject other versions unless it explicitly supports them. A future version may define backward-compatibility or capability-negotiation rules.
-
-The handshake does not configure, release or restore GPIO outputs on an already running controller.
+The next stateful request after reset cannot execute until the host explicitly establishes a new session. The host may not detect a reset at the instant it occurs on UART-backed boards; it shall invalidate cached state on token failure, disconnection or a suspected reset. Recovery never implies that previously configured outputs remain active.
 
 ## 5. Pin identifiers and capabilities
 
-| Identifier(s) | Digital input/output | Analogue input | Hardware PWM |
-|---|---|---|---|
-| D0, D1 | Reserved for serial | No | No |
-| D2, D4, D7, D8, D12, D13 | Yes | No | No |
-| D3, D5, D6, D9, D10, D11 | Yes | No | Yes |
-| A0, A1, A2, A3, A4, A5 | Yes | Yes | No |
-| A6, A7 | No | Yes | No |
+Logical numeric identifiers are unsigned 16-bit values defined by the active board profile. They do not have to equal native Arduino numeric constants. Every physical pin has exactly one logical identifier even if the Arduino core provides multiple labels or aliases. [PLATFORMS.md](PLATFORMS.md) documents the initial profiles; there is no universal D0 assignment across boards.
 
-These are the canonical identifiers for a classic Nano. Bare numbers, D14–D19 aliases, physical header positions and Raspberry Pi GPIO numbers are not accepted on the wire.
+The controller exposes recognized pins, including recognized reserved pins, through bounded individual pin descriptors. The host must not infer availability from the number of pins, their index, their label or another profile. A reserved pin is unavailable to every remote GPIO operation even if hardware capability bits are set. Reserved flash/boot or other internal resources may be omitted entirely if they are not legitimate GPIO identifiers for that profile.
 
-The table describes the standard Nano hardware, not every integrated or application-specific board. Firmware may reserve additional pins for application peripherals; requests for those pins shall be rejected. How the Arduino application specifies such reservations is an Arduino API design matter, not a serial command.
+### 5.1 GPIO discovery (group 64)
 
-D0 and D1 shall always be reserved. MODE, WRITE, READ, ANALOG, PWM and RELEASE shall not change their state.
+| ID | Operation | Request | Success response |
+|---:|---|---|---|
+| 0 | read | `{"sid":...}` | `{"sid":...,"count":22}` |
+| 1 | read | `{"sid":...,"index":2}` | `{"sid":...,"pin":2,"label":"D2","caps":7,"reserved":false}` |
 
-D10 is conventionally SPI SS, but it is not necessarily a particular peripheral's chip-select pin. The integrated Nano/nRF24L01 boards used by MorseR24 and Thermo55 have CE on D10 and CSN on D9; other variants may use D7 and D8. No RF24 or SPI transaction commands are defined in version 1.0.
+The first command returns the descriptor count, not the number of controllable pins. The second returns the descriptor at a zero-based enumeration index (not a logical pin ID). Out-of-range indices are errors. Enumeration order and logical ID assignment are stable for a profile revision; the reservation flag reflects the current state and can change if the sketch changes its reservations. The device validates current capability and reservation on every GPIO request.
+
+Capability mask values for GPIO v1:
+
+| Bit | Value | Meaning |
+|---:|---:|---|
+| 0 | 1 | Digital input |
+| 1 | 2 | Digital output |
+| 2 | 4 | Internal pull-up (INPUT_PULLUP) |
+| 3 | 8 | Analogue input (normalized 10-bit result) |
+| 4 | 16 | Hardware PWM output (8-bit duty argument) |
+
+All other bits are reserved; a host must not interpret them as existing capabilities. Version 1 does not expose internal pull-down, interrupt configuration, DAC output, bus transactions or software PWM, even if the hardware supports those functions. Electrical voltage limits, timer sharing and actual ADC/PWM resolution are board-specific; the capability flag guarantees only the specified protocol operation.
+
+The host's RPi.GPIO mapping translates BCM/BOARD numbers to discovered logical pin IDs. Firmware never interprets Pi numbering. A device with a smaller header may leave many Pi pins unmapped; do not substitute another pin.
 
 ## 6. Pin state
 
@@ -162,135 +202,63 @@ PinBridge shall track which digital pins it controls and the configured mode of 
 - A pin is initially unclaimed by PinBridge. Its electrical state may be determined by the microcontroller or the surrounding sketch.
 - MODE claims and configures an available digital pin. Reconfiguring a claimed pin replaces its previous mode.
 - READ, WRITE and PWM require a suitable explicit configuration. They do not implicitly claim or change a pin's direction.
-- ANALOG on A0–A5 requires an explicit input configuration. A6 and A7 are analogue-only, so they do not require MODE.
-- RELEASE returns a claimed pin to input mode with its internal pull-up disabled and relinquishes it.
-- RESET releases all pins controlled by PinBridge, not all microcontroller pins.
+- ANALOG on a digital-capable ADC pin requires an explicit input configuration. An analogue-only pin (Nano A6/A7 or NodeMCU A0) does not require MODE.
+- RELEASE returns a claimed pin to input mode with internal pulls disabled and relinquishes it.
+- RESET releases all pins controlled by the GPIO service, not all microcontroller pins, application services or the session.
 
 The controller shall validate the full set of arguments, pin capabilities, reservations and current configuration before performing a requested change.
 
 The application shall not manipulate a pin concurrently with PinBridge unless the pin has been released. A reservation mechanism may be used to prevent the library from claiming pins required by the surrounding sketch.
 
-## 7. Command reference
+## 7. GPIO command reference (group 64, interface v1.0)
 
-In syntax descriptions below, angled brackets denote required arguments and square brackets denote optional arguments; the punctuation is not transmitted. All numeric arguments are unsigned decimal integers. A value containing non-decimal characters, a sign, or an out-of-range number is invalid. Leading zeros in ordinary numeric arguments are allowed; transaction identifiers are canonical as specified in Section 3.
+The command names below are descriptive, not ASCII wire tokens. All operations are addressed using the SMP group/command ID and operation field. Each request includes `sid`; each successful reply includes the same `sid`. For readability, the following table omits that common field.
 
-### 7.1 PING
+| ID | Name | SMP operation | Additional request fields | Additional success fields |
+|---:|---|---|---|---|
+| 0 | PIN_COUNT | read | none | `count` |
+| 1 | PIN_INFO | read | `index` | `pin`, `label`, `caps`, `reserved` |
+| 2 | MODE | write | `pin`, `mode`, optional `value` | none |
+| 3 | READ | read | `pin` | `value` |
+| 4 | WRITE | write | `pin`, `value` | none |
+| 5 | ANALOG | read | `pin` | `value` |
+| 6 | PWM | write | `pin`, `duty` | none |
+| 7 | RELEASE | write | `pin` | none |
+| 8 | RESET | write | none | none |
 
-```text
-<id> PING [<cookie>]
-```
+The field `mode` is a numeric enum: 0 = INPUT, 1 = INPUT_PULLUP, 2 = OUTPUT. Digital values are integer 0 or 1, not arbitrary truthy values. No negative, floating-point or out-of-range numeric argument is accepted.
 
-Verify that the controller is responding. PING without a cookie returns PONG. With a valid synchronization cookie, it returns PONG followed by that exact cookie.
+### 7.1 MODE
 
-```text
-H> 10 PING
-N> 10 OK PONG
-H> 11 PING 0123456789ABCDEF
-N> 11 OK PONG 0123456789ABCDEF
-```
-
-PING does not affect pin state.
-
-### 7.2 VERSION
-
-```text
-<id> VERSION
-```
-
-Return the serial protocol version, not necessarily the Arduino library's release version.
-
-```text
-H> 12 VERSION
-N> 12 OK 1.0
-```
-
-### 7.3 MODE
-
-```text
-<id> MODE <pin> INPUT
-<id> MODE <pin> INPUT_PULLUP
-<id> MODE <pin> OUTPUT [<initial_value>]
-```
-
-Configure a digital-capable pin.
+Configure an available digital-capable pin.
 
 | Mode | Meaning |
 |---|---|
-| INPUT | High-impedance input, internal pull-up disabled. |
+| INPUT | High-impedance input, internal pulls disabled as far as hardware permits. |
 | INPUT_PULLUP | Input with internal pull-up enabled. |
 | OUTPUT | Digital output with an explicit initial value; defaults to 0. |
 
 The optional initial value is allowed only for OUTPUT and must be 0 or 1. The controller shall prepare the requested initial output level before enabling output drive where supported by the hardware, minimizing avoidable transitions. Absolute glitch-free operation is not guaranteed, particularly when replacing a previous pin mode.
 
-MODE replaces any previous mode and stops any PWM previously generated by PinBridge on that pin. Repeated MODE OUTPUT without an initial value sets the output low again.
+MODE replaces any previous mode and stops any PWM previously generated by PinBridge on that pin. Repeated MODE OUTPUT without an initial value sets the output low again. INPUT_PULLUP on an unsupported pin returns a group-specific unsupported error. There is no INPUT_PULLDOWN mode in version 1.0.
 
-```text
-H> 20 MODE D2 OUTPUT 0
-N> 20 OK
-H> 21 MODE D4 INPUT_PULLUP
-N> 21 OK
-H> 22 MODE A0 INPUT
-N> 22 OK
-```
-
-There is no INPUT_PULLDOWN mode on the standard Nano. An external pull-down may be used with INPUT.
-
-### 7.4 READ
-
-```text
-<id> READ <pin>
-```
+### 7.2 READ
 
 Read an explicitly configured digital pin. The pin may be an input, an input with internal pull-up, or a digital output not currently generating PWM. Return the sampled digital level as 0 or 1, not a cached copy of the last WRITE command.
 
-```text
-H> 30 READ D4
-N> 30 OK 1
-```
-
 READ on a pin currently generating PWM returns WRONG_MODE rather than interfering with the PWM signal.
 
-### 7.5 WRITE
+### 7.3 WRITE
 
-```text
-<id> WRITE <pin> <value>
-```
+Set a pin already configured as OUTPUT to a digital level. WRITE cancels any PWM generated by PinBridge on that pin and leaves it as an ordinary digital output. WRITE on an input pin is rejected; it shall not silently change the pull-up resistor or pin direction.
 
-Set a pin already configured as OUTPUT to a digital level. The value shall be 0 or 1.
+### 7.4 ANALOG
 
-WRITE cancels any PWM generated by PinBridge on that pin and leaves it as an ordinary digital output. WRITE on an input pin is rejected; it shall not silently change the pull-up resistor or pin direction.
+Sample an available ADC input and return an unsigned 10-bit count in the range 0–1023. On a classic Nano this is the raw ADC count. On other architectures use a known 10-bit ADC mode or normalize a known native full-scale count to 0–1023, rounding to nearest. Do not silently change shared ADC resolution or reference configuration or guess an unknown setting. No voltage conversion, averaging or calibration is performed by this command; input voltage limits and effective resolution remain board-specific.
 
-```text
-H> 40 WRITE D2 1
-N> 40 OK
-H> 41 WRITE D2 0
-N> 41 OK
-```
+Digital-capable ADC pins must first be configured as INPUT or INPUT_PULLUP. An enabled pull-up can influence the measured voltage. An analogue-only pin may be sampled without a preceding MODE command. Sampling a digital output is rejected.
 
-### 7.6 ANALOG
-
-```text
-<id> ANALOG <pin>
-```
-
-Sample A0–A7 using the standard Nano's ADC configuration and return a raw unsigned 10-bit ADC count in the range 0–1023. No voltage conversion, averaging, calibration or reference-voltage adjustment is performed by this command.
-
-A0–A5 shall first be configured as INPUT or INPUT_PULLUP. An enabled pull-up can influence the measured voltage. A6 and A7 may be sampled without a preceding MODE command. Sampling a digital output is rejected.
-
-```text
-H> 50 MODE A0 INPUT
-N> 50 OK
-H> 51 ANALOG A0
-N> 51 OK 723
-H> 52 ANALOG A6
-N> 52 OK 512
-```
-
-### 7.7 PWM
-
-```text
-<id> PWM <pin> <duty>
-```
+### 7.5 PWM
 
 Set hardware PWM duty cycle on a PWM-capable pin already configured as OUTPUT. The duty argument is an unsigned 8-bit value in the range 0–255.
 
@@ -300,165 +268,126 @@ Set hardware PWM duty cycle on a PWM-capable pin already configured as OUTPUT. T
 | 1–254 | Hardware PWM at the board's standard frequency for that pin. |
 | 255 | Constant high; PWM inactive. |
 
-The exact frequency and resolution depend on the hardware and timer configuration. The command does not accept a frequency argument and shall not reconfigure timer prescalers, waveform modes or other timing parameters merely to satisfy an arbitrary frequency request.
+The exact frequency and native resolution depend on the hardware and timer configuration; the backend translates the 8-bit duty to the supported hardware range without silently changing global timer or resolution settings. The command does not accept a frequency argument and shall not reconfigure timer prescalers or waveform modes merely to satisfy an arbitrary frequency request.
 
-```text
-H> 60 MODE D9 OUTPUT 0
-N> 60 OK
-H> 61 PWM D9 128
-N> 61 OK
-H> 62 WRITE D9 0
-N> 62 OK
+Hardware PWM continues without additional host commands until changed, released, or interrupted by a controller reset or power loss. A non-hardware-PWM-capable pin returns UNSUPPORTED for every duty, including 0 and 255. Software PWM is not silently substituted; ESP8266 therefore rejects PWM in v1.0.
+
+### 7.6 RELEASE
+
+Release one available digital pin. If claimed, stop its PWM, disable output drive and internal pulls, and relinquish ownership. An already unclaimed available digital pin returns success without changing its hardware state.
+
+This permits per-pin cleanup without resetting unrelated pins. It is not applicable to analogue-only pins since their reads do not create a persistent GPIO mode.
+
+### 7.7 RESET
+
+Release every digital pin currently controlled by the GPIO service as if RELEASE were issued for each of them. Do not change reserved or unclaimed pins, session state or application services.
+
+RESET is a logical GPIO reset, not the standard SMP OS reset command or a microcontroller restart. The host shall clear its cached pin configuration when RESET succeeds. An input state is not guaranteed to be safe for every attached circuit. External hardware must tolerate startup, release, reset and power loss.
+
+### 7.8 CDDL payload contracts
+
+The following schema describes the proposed private GPIO maps. The command ID selects the appropriate request/response type; no schema text is sent on the wire. Metadata and errors are specified separately.
+
+```cddl
+pin-id = 0..65535
+digital = 0..1
+pin-index = 0..65535
+gpio-count-response = {"sid": session-id, "count": 0..65535}
+gpio-info-request = {"sid": session-id, "index": pin-index}
+gpio-info-response = {
+  "sid": session-id,
+  "pin": pin-id,
+  "label": tstr .size (1..16),
+  "caps": 0..65535,
+  "reserved": bool
+}
+gpio-mode-request = {
+  "sid": session-id,
+  "pin": pin-id,
+  "mode": 0..2,
+  ? "value": digital
+}
+gpio-pin-request = {"sid": session-id, "pin": pin-id}
+gpio-write-request = {"sid": session-id, "pin": pin-id, "value": digital}
+gpio-pwm-request = {"sid": session-id, "pin": pin-id, "duty": 0..255}
+gpio-digital-response = {"sid": session-id, "value": digital}
+gpio-analog-response = {"sid": session-id, "value": 0..1023}
+gpio-empty-request = session
+gpio-ack = session
 ```
 
-Hardware PWM continues without additional host commands until changed, released, or interrupted by a controller reset or power loss. A non-PWM-capable pin shall return UNSUPPORTED; the firmware shall not substitute a digital high or low based on the duty value.
-
-### 7.8 RELEASE
-
-```text
-<id> RELEASE <pin>
-```
-
-Release one available digital pin. If claimed, stop its PWM, disable output drive and the internal pull-up, and relinquish ownership. An already unclaimed available digital pin returns OK without changing its hardware state.
-
-This command permits per-pin cleanup without resetting unrelated pins. It is not applicable to A6 or A7, since their analogue-only reads do not create a persistent GPIO mode.
-
-```text
-H> 70 RELEASE D2
-N> 70 OK
-```
-
-### 7.9 RESET
-
-```text
-<id> RESET
-```
-
-Release every digital pin currently controlled by PinBridge as if RELEASE were issued for each of them. Do not change reserved or unclaimed pins.
-
-RESET is a logical GPIO reset, not a microcontroller restart. It returns OK after completing the operation and does not emit READY. The host shall clear its cached pin configuration when RESET succeeds.
-
-```text
-H> 80 RESET
-N> 80 OK
-```
-
-An input state is not guaranteed to be safe for every attached circuit. External hardware must be designed to tolerate startup, release, reset and power loss.
+Only MODE OUTPUT permits `value`; that conditional rule and reservation/ownership checks are additional semantic validation. PIN_COUNT and RESET use gpio-empty-request; READ, ANALOG and RELEASE use gpio-pin-request. MODE, WRITE, PWM, RELEASE and RESET use gpio-ack. GPIO pin discovery does not claim or configure pins.
 
 ## 8. Error codes
 
-The following codes are the defined version 1.0 error vocabulary.
+Use standard SMP v2 errors (see [management error definitions](https://docs.zephyrproject.org/latest/doxygen/html/group__mcumgr__mgmt__api.html)) for envelope/dispatcher failures, invalid CBOR or argument shape, unsupported group/command/operation, oversized replies, busy state and similar failures. Preserve their published numeric values and response format rather than inventing a second global error vocabulary.
 
-| Code | Meaning |
-|---|---|
-| BAD_FRAME | Invalid character or misplaced CR in the request. |
-| LINE_TOO_LONG | Line exceeds the maximum payload length. |
-| BAD_ID | Missing, invalid or out-of-range transaction identifier. |
-| UNKNOWN_COMMAND | Unrecognized or missing command token. |
-| BAD_ARG_COUNT | Too few or too many arguments for the command or selected mode. |
-| BAD_PIN | Unrecognized canonical pin identifier or nonexistent pin. |
-| RESERVED_PIN | Pin is reserved for serial communication or an application-specific peripheral. |
-| UNSUPPORTED | Requested operation is not supported by the pin's hardware capabilities. |
-| BAD_MODE | Unrecognized MODE mode argument. |
-| BAD_VALUE | Invalid numeric value, out-of-range value or malformed PING cookie. |
-| NOT_CONFIGURED | Operation requires a pin already configured by MODE. |
-| WRONG_MODE | Pin is configured, but its current mode is unsuitable for the operation. |
+Group-specific errors for the proposed GPIO contract (group 64):
 
-For consistent behaviour, validation proceeds through framing, identifier, command, argument structure, pin validity and reservation, command argument validity, pin capability, then configuration/state, in that order. Do not apply a pin-capability or state check to commands that do not operate on a pin. Only one error is returned for a rejected request.
+| Code | Symbol | Meaning |
+|---:|---|---|
+| 1 | BAD_PIN | Unrecognized logical pin identifier or descriptor index. |
+| 2 | RESERVED_PIN | Pin reserved by the profile, selected transport or application. |
+| 3 | UNSUPPORTED | Operation or mode not supported by the pin's capabilities. |
+| 4 | BAD_MODE | Invalid MODE enum. |
+| 5 | BAD_VALUE | Invalid field value or combination. |
+| 6 | NOT_CONFIGURED | Operation requires an explicit MODE configuration. |
+| 7 | WRONG_MODE | Pin is configured, but its current mode is unsuitable. |
 
-Examples:
+For a private stateful command with a missing or mismatched session token, return the group 65 error code 1 (NO_SESSION), including for a GPIO or application request. For an unknown private service queried through metadata, use standard MGMT_ERR_ENOENT. A group-specific SMP v2 error has the diagnostic form `{"err":{"group":64,"rc":2}}`; the host interprets the pair, not a global numeric code. SMP envelope errors use the standard top-level `rc`.
 
-```text
-H> 90 MODE D0 OUTPUT
-N> 90 ERR RESERVED_PIN
-H> 91 MODE D99 INPUT
-N> 91 ERR BAD_PIN
-H> 92 MODE A6 OUTPUT
-N> 92 ERR UNSUPPORTED
-H> 93 WRITE D2 2
-N> 93 ERR BAD_VALUE
-H> 94 MODE D4 INPUT
-N> 94 OK
-H> 95 WRITE D4 1
-N> 95 ERR WRONG_MODE
-H> 96 PWM D4 128
-N> 96 ERR UNSUPPORTED
-H> 97 READ
-N> 97 ERR BAD_ARG_COUNT
-H> 98 UNKNOWN
-N> 98 ERR UNKNOWN_COMMAND
-H> hello
-N> 0 ERR BAD_FRAME
-H> 0 PING
-N> 0 ERR BAD_ID
-```
-
-An error shall leave the existing pin configuration and output state unchanged. The transport itself may fail or the microcontroller may reset independently of request validation.
+Validate transport and header, group/operation/command, CBOR shape and session, pin validity and reservation, argument values, capability and current configuration in that order. Return only one error. GPIO validation failures leave the existing pin configuration and output state unchanged. Application failures after valid dispatch may have side effects as documented by the service; lack of a response never proves an operation did not execute.
 
 ## 9. Timeouts, communication failures and recovery
 
-The firmware's receive processing shall not wait indefinitely for more characters in an incomplete line. It may retain a bounded partial line until a terminator or an abort marker is received. It shall not execute that partial line merely because time has elapsed.
+Firmware receive and transmit processing shall be bounded and cooperative. A partial message cannot execute, and a stale partial frame shall not prevent recovery. Transmit backpressure and partial writes must not block the application loop.
 
-The host shall use configurable timeouts. Suggested initial host defaults are 500 ms for an ordinary command response and an overall 5 s startup synchronization deadline; these are proposed implementation defaults, not mandatory wire-level timings.
+The host uses configurable timeouts (suggested initial values: 500 ms ordinary request and 5 s startup deadline). On timeout, unexpected reply, reset suspicion or disconnection:
 
-If a command times out or communication is interrupted:
+- Report failure and invalidate cached state; an absent acknowledgement does not prove the mutation failed.
+- Do not send ordinary commands into an unsynchronized stream and do not automatically replay GPIO or application mutations.
+- Reestablish framing/synchronization and repeat echo, parameters, metadata, service checks and fresh session establishment. Discard mismatched response headers or tokens.
+- The application explicitly chooses whether to issue GPIO RESET and reconfigure its intended pins or otherwise recover its state.
 
-- The host shall report failure; a missing acknowledgement does not prove the command did not execute.
-- The host shall treat cached pin state as unknown rather than assuming the operation succeeded or failed.
-- Do not issue another ordinary command into an unsynchronized stream.
-- Do not automatically replay a GPIO mutation or reapply output state.
-- Reestablish synchronization using the abort marker and fresh PING cookie, then check VERSION. Replies with an unexpected identifier or cookie shall not complete the pending request.
-- A successful synchronization alone does not establish pin configuration. The application must explicitly choose whether to issue RESET and reconfigure pins, or otherwise recover its intended state.
+Session establishment and discovery alone do not release or restore GPIO or reset application services. A successful logical GPIO RESET only releases claimed GPIO. A host must not assume a reconnect or an unsuccessful call implies a safe electrical state.
 
-Transaction identifiers may wrap from 65535 to 1 after requests have completed. The host shall not reuse an identifier for an unresolved request; recovery uses a new identifier and fresh cookie.
-
-An unexpected READY or malformed response during normal operation invalidates the outstanding transaction and requires resynchronization. Error responses with identifier zero during ordinary operation are treated as framing failures, not acknowledgements of a pending command.
-
-Version 1.0 does not require a heartbeat or controller-side communication-loss watchdog. In the absence of a reset or power loss, configured pin states may persist after loss of serial communication. A serial reopen may itself reset the Nano. A configurable output fail-safe policy is a separate design extension.
+There is no mandatory heartbeat or communication-loss watchdog in v1.0. Pin states may persist after disconnection; reopening a serial port may independently reset the controller. A configurable output fail-safe policy is a separate design extension.
 
 ## 10. Illustrative application session
 
-Configure one output and one input, read the input and an analogue channel, then release the output and reset the remaining controlled pins:
+For the Nano profile, after standard discovery and session establishment with token h'0123456789ABCDEF', the following table illustrates SMP GPIO traffic. Request maps are CBOR diagnostic notation, not wire text. All responses have the matching sequence/group/command and response operation.
 
-```text
-H> 101 MODE D2 OUTPUT 0
-N> 101 OK
-H> 102 MODE D4 INPUT_PULLUP
-N> 102 OK
-H> 103 WRITE D2 1
-N> 103 OK
-H> 104 READ D4
-N> 104 OK 0
-H> 105 ANALOG A7
-N> 105 OK 468
-H> 106 RELEASE D2
-N> 106 OK
-H> 107 RESET
-N> 107 OK
-```
+| Command | Request | Additional result |
+|---|---|---|
+| MODE (2/write) | `{"sid": h'0123456789ABCDEF', "pin":2,"mode":2,"value":0}` | none |
+| WRITE (4/write) | `{"sid": h'0123456789ABCDEF', "pin":2,"value":1}` | none |
+| MODE (2/write) | `{"sid": h'0123456789ABCDEF', "pin":4,"mode":1}` | none |
+| READ (3/read) | `{"sid": h'0123456789ABCDEF', "pin":4}` | `"value":0` |
+| ANALOG (5/read) | `{"sid": h'0123456789ABCDEF', "pin":21}` | `"value":468` |
+| RELEASE (7/write) | `{"sid": h'0123456789ABCDEF', "pin":2}` | none |
+| RESET (8/write) | `{"sid": h'0123456789ABCDEF'}` | none |
 
-With the proposed default host mapping in REQUIREMENTS.md, a PyPinBridge application using BCM GPIO 17 would translate that pin to D2. The host alone performs this mapping.
+The response always includes the session token for successful GPIO commands. Pin 21 is A7 on the classic Nano profile. With the proposed default host mapping in REQUIREMENTS.md, BCM GPIO 17 translates to logical pin 2. The host alone performs this mapping.
 
 ## 11. Protocol conformance tests
 
-The implementation should eventually be exercised with at least the following cases, in addition to normal command examples:
+- Interoperate with an independently implemented SMP client (for example [smpclient](https://pypi.org/project/smpclient/)): standard echo, parameters, enumeration, fragmented messages, SMP v2 errors and private groups.
+- Compare encoded headers, CBOR maps and CRC/fragments against independent reference vectors; verify packet-size negotiation and exact maximum/minimum sizes.
+- Startup with and without reset; native USB reenumeration; version/profile mismatch; stale replies and expired sessions.
+- Split serial reads; multiple fragments; bad Base64, CRC, lengths, truncation, malformed CBOR, duplicate keys, excess nesting, unknown groups/commands, parser recovery and no hardware effect from an incomplete message.
+- All pin types, modes, reservation rules, alias handling, normalized ADC and PWM limits on each target; ESP8266 software-PWM rejection.
+- Rejected commands leaving existing output state unchanged; releasing one pin without disturbing others; GPIO RESET not touching reserved or unclaimed pins, session or services.
+- Initial output value, reconfiguration of active PWM and READ not disturbing PWM.
+- Timeout after potentially executed mutation, disconnect and unexpected reset without automatic mutation replay.
+- Register and call a minimal custom service; verify discovery, version/identity checks, collisions, bounded response size and shared transaction serialization.
+- Measure flash, static SRAM and worst-case stack usage on the classic Nano with a representative application, and test sustained cooperative servicing at 115200 baud.
 
-- Startup with and without an Arduino reset; version mismatch; stale replies with incorrect identifiers or cookies.
-- LF and CRLF input, split serial reads, multiple complete requests supplied sequentially, and an incomplete request that has no hardware effect.
-- Aborting a partial mutation before its terminator, then synchronizing without applying the mutation.
-- Oversized lines; illegal characters; invalid identifiers; missing, extra and invalid arguments; parser recovery.
-- All pin types, digital modes, input pull-up, ADC limits, PWM limits and unsupported operations.
-- Rejected commands leaving an existing output unchanged.
-- Releasing one pin without disturbing others; RESET not touching reserved or unclaimed pins.
-- Initial output value, reconfiguration of an active PWM pin, and READ not disturbing PWM.
-- Timeout after a potentially executed mutation, unexpected reset, and disconnection without automatic mutation replay.
+## 12. Excluded from the initial profile
 
-## 12. Excluded from protocol version 1.0
+- The obsolete ASCII protocol, full MCUmgr firmware/OS/filesystem/shell functionality, and arbitrary remote memory or register access.
+- Asynchronous notifications, subscriptions, interrupt configuration, debouncing, arbitrary PWM frequencies, software PWM and additional ADC resolutions.
+- Built-in SPI, I2C and RF24 transaction services; these may be registered by applications separately.
+- Concurrent outstanding requests, unbounded transfers and general runtime schema download.
+- Wireless transports, authentication, encryption and application-level retransmission or exactly-once guarantees.
 
-- Asynchronous GPIO edge and sensor notifications.
-- Debounce, interrupt configuration, timed pulses and arbitrary PWM frequencies.
-- SPI, I2C and RF24 transactions.
-- Multiple simultaneous outstanding requests or binary/bulk transfers.
-- Authentication, encryption, checksums and application-level retransmission guarantees.
-
-The protocol is intended for a locally attached USB serial controller under the host's control. It is not an authenticated or safety-critical control protocol.
+Local USB serial is the initial trust boundary. CRC detects corruption, not malicious alteration. No unauthenticated GPIO or application control interface shall be exposed to an untrusted network.
