@@ -114,6 +114,14 @@ with PinBridge(port="COM3", expected_app="ThresholdDemo",
 No GPIO resources are registered by this sketch. Group 64 is absent,
 while the metadata and named-method services remain available.
 
+## Paired RPC example
+
+The [RPC example in PyPinBridge](https://github.com/topquark22/PyPinBridge/tree/main/examples/rpc)
+contains both the Arduino sketch and its Python client. It demonstrates
+calling a single sketch-defined C++ function with two arguments and
+receiving its return value in the same RPC transaction. No GPIO wiring
+is required.
+
 ## Raspberry Pi compatibility test
 
 PyPinBridge provides an optional RPi.GPIO-compatible facade. It maps
