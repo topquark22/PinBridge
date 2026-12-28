@@ -144,7 +144,7 @@ Raspberry Pi pin is required. For named_methods, upload that sketch
 and run:
 
 ```sh
-python examples/named_methods.py --port /dev/ttyUSB0 --threshold 42
+python examples/named_methods/named_methods.py --port /dev/ttyUSB0 --threshold 42
 ```
 
 Verify the expected sketch identity, catalogue, output/input or
