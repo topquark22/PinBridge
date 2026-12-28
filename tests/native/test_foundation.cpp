@@ -263,22 +263,6 @@ static void testResourceBuilder() {
                 && all.release == releaseResource,
                 "Every builder operation sets the correct field");
 
-  // Legacy builder aliases must produce the exact same fields and remain constexpr.
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
-  static constexpr ResourceDescriptor legacy =
-    input.analog(analogResource).pwm(pwmResource).build();
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic pop
-#endif
-  static_assert(legacy.analog == all.analog && legacy.pwm == all.pwm
-                && legacy.read == input.build().read && legacy.write == nullptr
-                && legacy.configure == nullptr && legacy.modes == 0
-                && legacy.release == nullptr,
-                "Deprecated aliases set the same fields and preserve other callbacks");
-
   static constexpr ResourceDescriptor replaced =
     input.write(writeResource).read(nullptr).build();
   static_assert(replaced.read == nullptr && replaced.write == writeResource
@@ -290,7 +274,6 @@ static void testResourceBuilder() {
   assert(!resources.add(empty, nullptr));
   assert(ResourceRegistry::capabilities(readOnly) == 1);
   assert(ResourceRegistry::capabilities(replaced) == 2);
-  assert(ResourceRegistry::capabilities(legacy) == 13);
   assert(ResourceRegistry::capabilities(all) == 255);
   assert(resources.add(all, &resources));
   assert(resources.find("built", 5)->descriptor == &all);

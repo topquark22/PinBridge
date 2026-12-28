@@ -74,11 +74,9 @@ Use any of the following chainable operations in any order:
 | `release(callback)` | Explicit release |
 | `build()` | Return a ResourceDescriptor by value |
 
-The original builder names `analog(callback)` and `pwm(callback)` are
-deprecated aliases for `analogRead(callback)` and `analogWrite(callback)`,
-respectively. Existing calls still work but may produce a deprecation
-warning. Use the new names in new code. The descriptor fields and the
-existing ANALOG and PWM wire operations retain their original names.
+The builder's `analogRead(callback)` and `analogWrite(callback)` methods
+set the existing descriptor fields `analog` and `pwm`, respectively.
+The ANALOG and PWM wire operations retain their original names.
 
 All callbacks are initially null and the mode mask is zero. Each
 operation returns a new builder with that field replaced; the original

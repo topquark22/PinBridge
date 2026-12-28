@@ -80,25 +80,6 @@ public:
     });
   }
 
-  // Deprecated aliases; the underlying descriptor and wire names stay unchanged.
-#if __cplusplus >= 201402L
-  [[deprecated("Use analogRead() instead")]]
-#elif defined(__GNUC__) || defined(__clang__)
-  __attribute__((deprecated("Use analogRead() instead")))
-#endif
-  constexpr ResourceBuilder analog(decltype(ResourceDescriptor::analog) callback) const {
-    return analogRead(callback);
-  }
-
-#if __cplusplus >= 201402L
-  [[deprecated("Use analogWrite() instead")]]
-#elif defined(__GNUC__) || defined(__clang__)
-  __attribute__((deprecated("Use analogWrite() instead")))
-#endif
-  constexpr ResourceBuilder pwm(decltype(ResourceDescriptor::pwm) callback) const {
-    return analogWrite(callback);
-  }
-
   constexpr ResourceBuilder release(decltype(ResourceDescriptor::release) callback) const {
     return ResourceBuilder(ResourceDescriptor{
       descriptor_.name, descriptor_.modes, descriptor_.configure, descriptor_.read,
