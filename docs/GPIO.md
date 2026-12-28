@@ -229,6 +229,8 @@ calibration or a peripheral-specific library without exposing a pin.
 ## Configurable resources
 
 If a host must configure a resource, implement a provider state machine.
+The [configurable_gpio example](../examples/configurable_gpio/configurable_gpio.ino)
+demonstrates all three modes, digital read and write, and explicit release.
 The following illustrative sketch exposes the built-in LED as an
 output-only configurable resource. It keeps the LED under sketch
 control and demonstrates explicit configuration and release.

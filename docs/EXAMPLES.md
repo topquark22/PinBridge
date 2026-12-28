@@ -10,7 +10,10 @@ registered resources and operations are available to the host.
 |---|---|---|
 | [minimal](../examples/minimal/minimal.ino) | Fixed digital input and output callbacks | None |
 | [basic_gpio](../examples/basic_gpio/basic_gpio.ino) | GPIOUtils Debounce used by the sketch | GPIOUtils |
+| [configurable_gpio](../examples/configurable_gpio/configurable_gpio.ino) | Change resource modes, read/write and release | None |
+| [analog_gpio](../examples/analog_gpio/analog_gpio.ino) | ADC input and PWM output | None |
 | [named_methods](../examples/named_methods/named_methods.ino) | Calling sketch-defined application methods by name | None |
+| [custom_service](../examples/custom_service/custom_service.ino) | Versioned application service with numeric commands | None |
 
 All examples require PinBridge and TinyCBOR-Embedded. Follow
 [Installation](GETTING_STARTED.md) first.
@@ -84,6 +87,77 @@ with PinBridge(port="COM3", expected_app="PinBridge",
 If adapting the example for a real actuator, initialize its output to
 the appropriate safe state before exposing the resource.
 
+## configurable_gpio
+
+Application identity: ConfigurableGPIO, version 1.0.0.
+
+The sketch registers resource io on Nano D4. It supports INPUT,
+INPUT_PULLUP and OUTPUT modes, digital read and write, and explicit
+release. The provider tracks the current mode and configuration state.
+Digital reads work in any configured mode, while writes require OUTPUT.
+
+Leave D4 unconnected for the following test. Do not connect D4 directly
+to GND, 5 V or another output while changing its mode or output level.
+The internal pull-up makes an unconnected input read HIGH.
+
+```python
+from pypinbridge import PinBridge, Mode
+
+with PinBridge(port="COM3", expected_app="ConfigurableGPIO",
+               expected_appver="1.0.0") as bridge:
+    gpio = bridge.gpio
+    gpio.setup("io", Mode.INPUT_PULLUP)
+    print(gpio.read("io"))  # 1
+    gpio.setup("io", Mode.OUTPUT, initial=0)
+    print(gpio.read("io"))  # 0
+    gpio.write("io", 1)
+    print(gpio.read("io"))  # 1
+    gpio.release("io")
+```
+
+Release sets D4 to INPUT with its pull-up disabled and clears the
+provider's configured state. Read and write before configuration or
+after release return NOT_CONFIGURED. Writing in an input mode returns
+WRONG_MODE. Closing the connection does not release the resource.
+
+## analog_gpio
+
+Application identity: AnalogGPIO, version 1.0.0.
+
+| Resource | Provider | Operations |
+|---|---|---|
+| pot | Nano A0 | ADC read (0–1023) |
+| led | Nano D3 | PWM output (0–255) |
+
+Use a potentiometer (for example 10 kΩ) between Nano 5 V and GND,
+with its wiper connected to A0. Connect a series resistor (for example
+330 Ω) and LED from D3 to GND, with the LED anode toward D3. The built-in
+LED on D13 is not PWM-capable on the classic Nano. Do not connect a
+potentiometer wiper to a voltage outside the board's supply rails.
+
+The sketch configures its fixed-function pins and initializes the PWM
+output to zero. The client samples the ADC and scales the result to a
+PWM duty value; there is no need to issue a mode command.
+
+```python
+from time import sleep
+from pypinbridge import PinBridge
+
+with PinBridge(port="COM3", expected_app="AnalogGPIO",
+               expected_appver="1.0.0") as bridge:
+    arduino = bridge.arduino
+    level = arduino.analogRead("pot")
+    print(level)
+    arduino.analogWrite("led", level * 255 // 1023)
+    sleep(1)
+    arduino.analogWrite("led", 0)
+```
+
+The reading is a normalized ADC count, not a voltage, and the write
+sets PWM duty rather than a true analogue output voltage. The last
+output is retained until changed by the sketch or host; closing the
+connection alone does not switch it off.
+
 ## named_methods
 
 Application identity: ThresholdDemo, version 1.0.0.
@@ -117,6 +191,38 @@ compatibility with PyPinBridge 1.0.0 and the explicit invocation API.
 
 No GPIO resources are registered by this sketch. Group 64 is absent,
 while the metadata and named-method services remain available.
+
+## custom_service
+
+Application identity: CounterDemo, version 1.0.0.
+
+The sketch registers custom SMP group 256 with the contract name
+org.example.counter, version 1.0. The service operates on a
+sketch-owned 16-bit unsigned counter; no GPIO wiring is required.
+
+| Command | Operation | Arguments | Result |
+|---:|---|---|---|
+| 0 | READ | None | value: current counter |
+| 1 | WRITE | value: unsigned integer 0–65535 | None |
+
+Invalid field counts or types return standard management error 3;
+values above 65535 return service error 1. The dispatcher checks the
+declared command and operation before invoking the callback.
+
+```python
+from pypinbridge import PinBridge
+
+with PinBridge(port="COM3", expected_app="CounterDemo",
+               expected_appver="1.0.0") as bridge:
+    counter = bridge.service("org.example.counter", major=1, group=256)
+    counter.write(1, {"value": 42})
+    print(counter.read(0)["value"])  # 42
+```
+
+Unlike named methods, custom services use explicit numeric command
+IDs. The client discovers the service contract and version but must
+already know the commands and field schemas. See
+[Custom SMP services](SERVICES.md).
 
 ## Paired RPC example
 

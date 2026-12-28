@@ -164,7 +164,8 @@ Error replies do not include the session token.
 
 ## Complete example: a counter service
 
-This illustrative sketch defines contract org.example.counter, version
+The [custom_service example](../examples/custom_service/custom_service.ino)
+defines contract org.example.counter, version
 1.0, local group 256. It uses no GPIO. Command 0 is a read of the counter
 and command 1 is a write of its new value. Both operate on sketch-owned
 state. Error 1 in this application group means out of range.

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "Usage: $0 TINYCBOR_EMBEDDED_SOURCE [minimal|named_methods]" >&2
+  echo "Usage: $0 TINYCBOR_EMBEDDED_SOURCE [minimal|named_methods|configurable_gpio|analog_gpio|custom_service]" >&2
   exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -11,10 +11,13 @@ trap 'rm -rf "$work"' EXIT
 cli=${ARDUINO_CLI:-arduino-cli}
 source_dir=$1
 sketch=${2:-minimal}
-if [[ $sketch != minimal && $sketch != named_methods ]]; then
-  echo "Unknown sketch: $sketch" >&2
-  exit 2
-fi
+case "$sketch" in
+  minimal|named_methods|configurable_gpio|analog_gpio|custom_service) ;;
+  *)
+    echo "Unknown sketch: $sketch" >&2
+    exit 2
+    ;;
+esac
 cli_root=$root
 cli_work=$work
 

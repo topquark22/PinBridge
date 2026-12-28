@@ -38,7 +38,8 @@ bash tests/native/run-controller.sh /path/to/TinyCBOR-Embedded
 
 The runner stages a temporary copy of the packaged library, selects the MINIMAL
 profile with recursion budget 8, and builds the real codec and controller with the
-mock Arduino core, compiles both examples, and links and runs the minimal
+mock Arduino core, compiles the minimal, named_methods, configurable_gpio,
+analog_gpio and custom_service examples, and links and runs the minimal
 sketch with the mock core. It checks full framed requests and replies, metadata,
 sessions, resource and named method discovery, dispatch, application callback
 errors, reserved fields, and malformed-input handling. The tests reject any
@@ -81,6 +82,9 @@ compile from the repository root:
 ```sh
 bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded
 bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded named_methods
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded configurable_gpio
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded analog_gpio
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded custom_service
 ```
 
 The default FQBN is `arduino:avr:nano:cpu=atmega328`; override the

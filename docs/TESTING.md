@@ -33,7 +33,8 @@ bash tests/native/run-controller.sh /path/to/TinyCBOR-Embedded
 The runner stages the actual packaged dependency in a new temporary
 directory, builds its C sources with the MINIMAL profile and recursion
 budget 8, builds PinBridge against the mock Arduino core and compiles
-the Minimal and named_methods example sketches. It links the real
+the Minimal, named_methods, configurable_gpio, analog_gpio and custom_service
+example sketches. It links the real
 controller and Minimal into the native test executable. It exercises
 framed wire transactions, registered GPIO and method behavior,
 metadata, sessions, custom services, invalid requests, reply
@@ -57,9 +58,12 @@ Bash and uses Arduino CLI, not the graphical Arduino IDE executable:
 ```sh
 bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded
 bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded named_methods
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded configurable_gpio
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded analog_gpio
+bash tests/arduino/compile-minimal.sh /path/to/TinyCBOR-Embedded custom_service
 ```
 
-These commands select the minimal or named_methods sketch, stage
+These commands select the requested example sketch, stage
 the library source and metadata in an isolated temporary directory,
 compile with the Nano FQBN and print the build footprint. They do
 not upload and clean up the temporary files when finished. The
