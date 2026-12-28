@@ -69,10 +69,16 @@ Use any of the following chainable operations in any order:
 | `configure(modes, callback)` | Supported mode mask and configure callback |
 | `read(callback)` | Digital read |
 | `write(callback)` | Digital write |
-| `analog(callback)` | Analog read |
-| `pwm(callback)` | PWM output |
+| `analogRead(callback)` | Analog read (sets `analog`) |
+| `analogWrite(callback)` | Analog output (sets `pwm`) |
 | `release(callback)` | Explicit release |
 | `build()` | Return a ResourceDescriptor by value |
+
+The original builder names `analog(callback)` and `pwm(callback)` are
+deprecated aliases for `analogRead(callback)` and `analogWrite(callback)`,
+respectively. Existing calls still work but may produce a deprecation
+warning. Use the new names in new code. The descriptor fields and the
+existing ANALOG and PWM wire operations retain their original names.
 
 All callbacks are initially null and the mode mask is zero. Each
 operation returns a new builder with that field replaced; the original
@@ -121,8 +127,8 @@ only on an Ok result; assign them before returning Ok.
 | configure(context, mode, initial) | Apply the declared mode. For Output, select the initial level; if omitted by the host the current implementation passes false. For input modes ignore initial. |
 | read(context, value) | Set the current Boolean logic value. Wire result is integer 0 or 1, not a CBOR Boolean. |
 | write(context, value) | Set the output logic value. Wire argument is integer 0 or 1, converted to bool. |
-| analog(context, value) | Set a normalized unsigned ADC reading from 0 through 1023. |
-| pwm(context, duty) | Apply normalized duty from 0 through 255. |
+| analog(context, value) | Set a normalized unsigned analogue input value from 0 through 1023. |
+| pwm(context, duty) | Apply a normalized unsigned analogue output value from 0 through 255. |
 | release(context) | Perform the provider's documented release action. |
 
 MODE accepts an optional initial value only for Output. The wire
@@ -133,10 +139,13 @@ for every provider. The provider keeps any state and checks it before
 side effects. The analogue result is checked against 0–1023; an
 out-of-range result produces FAILED.
 
-A PWM callback is not a frequency, timer or voltage control API.
-The provider chooses the actual scaling, resolution, PWM frequency and
-hardware meaning. An analogue provider similarly defines the conversion
-from a sensor or hardware ADC value to the normalized wire range.
+The `pwm` field is the historical name of the analogue-output callback;
+it does not require the provider to generate PWM. The sketch may use
+a PWM output, a DAC, a peripheral or an entirely virtual value.
+The provider chooses the scaling, resolution and hardware meaning.
+This is not a frequency, timer or voltage control API. An analogue-input
+provider similarly defines the conversion from its own signal to
+the normalized wire range.
 
 ## ResourceStatus
 
@@ -166,7 +175,7 @@ as caps in resource discovery:
 | 1 | Digital read |
 | 2 | Digital write |
 | 4 | Analogue read |
-| 8 | PWM |
+| 8 | Analogue output (PWM wire capability) |
 | 16 | Configure input |
 | 32 | Configure input with pull-up |
 | 64 | Configure output |

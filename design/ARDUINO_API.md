@@ -238,7 +238,7 @@ bool registerResource(const ResourceDescriptor& descriptor,
                       void* context = nullptr);
 ```
 
-Register a resource before starting the controller. The descriptor supplies the name, an optional supported-mode bitmask, and a callback pointer for each supported operation; use `nullptr` for absent operations. At least one callback is required. If `configure` is non-null, the mask must contain at least one supported mode and no unknown bits; if null, the mask must be zero. The descriptor need not expose every GPIO operation. The optional C++11 `ResourceBuilder` constructs the same aggregate using named chainable callback setters (see [ResourceBuilder](../docs/GPIO.md#resourcebuilder)); positional initializers remain supported.
+Register a resource before starting the controller. The descriptor supplies the name, an optional supported-mode bitmask, and a callback pointer for each supported operation; use `nullptr` for absent operations. At least one callback is required. If `configure` is non-null, the mask must contain at least one supported mode and no unknown bits; if null, the mask must be zero. The descriptor need not expose every GPIO operation. The optional C++11 `ResourceBuilder` constructs the same aggregate using named chainable callback setters (see [ResourceBuilder](../docs/GPIO.md#resourcebuilder)); positional initializers remain supported. Use `analogRead(callback)` and `analogWrite(callback)` in the builder; its original `analog(callback)` and `pwm(callback)` methods are deprecated aliases, and the descriptor fields and wire commands are unchanged.
 
 - Return true if the resource is successfully registered.
 - Return false for an active controller, null or invalid name, duplicate name, invalid descriptor or exhausted registry capacity. Leave the existing registrations unchanged.
@@ -261,7 +261,7 @@ Calls execute synchronously from the regular `update()` call in sketch context. 
 | `read` | `bool& value` | Return the resource's current logical digital value on success. |
 | `write` | `bool value` | Apply the requested logical digital level. |
 | `analog` | `uint16_t& value` | Return a value normalized to 0–1023 on success. |
-| `pwm` | `uint8_t duty` | Apply the requested logical duty in the range 0–255. |
+| `pwm` | `uint8_t duty` | Apply a normalized analogue-output value in the range 0–255; the provider need not implement PWM. |
 | `release` | none | Execute the provider's explicitly defined per-resource cleanup. |
 
 All callbacks return `ResourceStatus`. On success, read callbacks must assign their output reference; on failure the output is ignored. The protocol encodes digital values as CBOR integers 0 or 1, not CBOR booleans. Mode enum values correspond to the protocol, not the native Arduino constants. The local `ResourceModeMask` bits select supported modes; they are translated into the distinct wire capability bits specified in [PROTOCOL.md](PROTOCOL.md).
