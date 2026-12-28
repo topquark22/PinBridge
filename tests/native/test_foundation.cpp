@@ -213,6 +213,78 @@ static ResourceStatus configureResource(void*, ResourceMode, bool) {
   return ResourceStatus::Failed;
 }
 
+static ResourceStatus writeResource(void*, bool) {
+  assert(false && "Building a descriptor must not call a resource");
+  return ResourceStatus::Failed;
+}
+
+static ResourceStatus analogResource(void*, uint16_t&) {
+  assert(false && "Building a descriptor must not call a resource");
+  return ResourceStatus::Failed;
+}
+
+static ResourceStatus pwmResource(void*, uint8_t) {
+  assert(false && "Building a descriptor must not call a resource");
+  return ResourceStatus::Failed;
+}
+
+static ResourceStatus releaseResource(void*) {
+  assert(false && "Building a descriptor must not call a resource");
+  return ResourceStatus::Failed;
+}
+
+static void testResourceBuilder() {
+  static constexpr ResourceBuilder base("built");
+  static constexpr ResourceDescriptor empty = base.build();
+  static_assert(empty.name[0] == 'b' && empty.modes == 0
+                && empty.configure == nullptr && empty.read == nullptr
+                && empty.write == nullptr && empty.analog == nullptr
+                && empty.pwm == nullptr && empty.release == nullptr,
+                "Builder starts with no supported operations");
+
+  static constexpr ResourceBuilder input = base.read(readResource);
+  static constexpr ResourceDescriptor readOnly = input.build();
+  static_assert(readOnly.read == readResource && readOnly.write == nullptr
+                && readOnly.modes == 0 && readOnly.configure == nullptr,
+                "Read builder sets only the read callback");
+
+  // All operations, deliberately configured out of descriptor field order.
+  static constexpr ResourceDescriptor all =
+    input.release(releaseResource)
+      .pwm(pwmResource)
+      .configure(ResourceModeInput | ResourceModeInputPullUp | ResourceModeOutput,
+                 configureResource)
+      .analog(analogResource)
+      .write(writeResource)
+      .build();
+  static_assert(all.modes == 7 && all.configure == configureResource
+                && all.read == readResource && all.write == writeResource
+                && all.analog == analogResource && all.pwm == pwmResource
+                && all.release == releaseResource,
+                "Every builder operation sets the correct field");
+
+  static constexpr ResourceDescriptor replaced =
+    input.write(writeResource).read(nullptr).build();
+  static_assert(replaced.read == nullptr && replaced.write == writeResource
+                && input.build().read == readResource && input.build().write == nullptr
+                && base.build().read == nullptr,
+                "Replacing callbacks does not mutate an earlier builder");
+
+  ResourceRegistry resources;
+  assert(!resources.add(empty, nullptr));
+  assert(ResourceRegistry::capabilities(readOnly) == 1);
+  assert(ResourceRegistry::capabilities(replaced) == 2);
+  assert(ResourceRegistry::capabilities(all) == 255);
+  assert(resources.add(all, &resources));
+  assert(resources.find("built", 5)->descriptor == &all);
+  assert(resources.at(0)->context == &resources);
+  assert(!resources.add(readOnly, nullptr)); // Duplicate resource name.
+
+  static constexpr ResourceDescriptor badMask =
+    ResourceBuilder("invalid").configure(ResourceModeOutput, nullptr).build();
+  assert(!resources.add(badMask, nullptr)); // Registration still validates modes.
+}
+
 static void testNamedRegistries() {
   ResourceRegistry resources;
   MethodRegistry methods;
@@ -293,6 +365,7 @@ int main() {
   testFraming();
   testHeader();
   testServices();
+  testResourceBuilder();
   testNamedRegistries();
   ArduinoSerialTransport serial;
   assert(!serial.begin(9600));
@@ -302,5 +375,5 @@ int main() {
   assert(serial.writeByte(42) && Serial.last == 42);
   serial.end();
   assert(!Serial.baud);
-  puts("PinBridge foundation tests passed (121 independent SMP packet vectors, registries, routing and backpressure).");
+  puts("PinBridge foundation tests passed (121 independent SMP packet vectors, registries, resource builder, routing and backpressure).");
 }

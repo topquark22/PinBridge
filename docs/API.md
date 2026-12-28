@@ -117,7 +117,7 @@ must cast it to the correct type.
 See the individual references for descriptor fields, callbacks and
 contract requirements:
 
-- [ResourceDescriptor, ResourceMode and ResourceStatus](GPIO.md)
+- [ResourceDescriptor, ResourceBuilder, ResourceMode and ResourceStatus](GPIO.md)
 - [MethodDescriptor and named method registration](METHODS.md)
 - [ServiceDescriptor, ServiceCommand, ServiceHandler, ServiceStatus,
   ServiceRequest and ServiceReply](SERVICES.md)

@@ -36,3 +36,64 @@ struct ResourceDescriptor {
   ResourceStatus (*pwm)(void* context, uint8_t duty);
   ResourceStatus (*release)(void* context);
 };
+
+// Optional C++11 constexpr helper; builds the existing aggregate by value.
+// Each operation returns a new builder, leaving the original unchanged.
+class ResourceBuilder {
+public:
+  explicit constexpr ResourceBuilder(const char* name)
+    : descriptor_{name, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr} {}
+
+  constexpr ResourceBuilder configure(uint8_t modes,
+      decltype(ResourceDescriptor::configure) callback) const {
+    return ResourceBuilder(ResourceDescriptor{
+      descriptor_.name, modes, callback, descriptor_.read,
+      descriptor_.write, descriptor_.analog, descriptor_.pwm, descriptor_.release
+    });
+  }
+
+  constexpr ResourceBuilder read(decltype(ResourceDescriptor::read) callback) const {
+    return ResourceBuilder(ResourceDescriptor{
+      descriptor_.name, descriptor_.modes, descriptor_.configure, callback,
+      descriptor_.write, descriptor_.analog, descriptor_.pwm, descriptor_.release
+    });
+  }
+
+  constexpr ResourceBuilder write(decltype(ResourceDescriptor::write) callback) const {
+    return ResourceBuilder(ResourceDescriptor{
+      descriptor_.name, descriptor_.modes, descriptor_.configure, descriptor_.read,
+      callback, descriptor_.analog, descriptor_.pwm, descriptor_.release
+    });
+  }
+
+  constexpr ResourceBuilder analog(decltype(ResourceDescriptor::analog) callback) const {
+    return ResourceBuilder(ResourceDescriptor{
+      descriptor_.name, descriptor_.modes, descriptor_.configure, descriptor_.read,
+      descriptor_.write, callback, descriptor_.pwm, descriptor_.release
+    });
+  }
+
+  constexpr ResourceBuilder pwm(decltype(ResourceDescriptor::pwm) callback) const {
+    return ResourceBuilder(ResourceDescriptor{
+      descriptor_.name, descriptor_.modes, descriptor_.configure, descriptor_.read,
+      descriptor_.write, descriptor_.analog, callback, descriptor_.release
+    });
+  }
+
+  constexpr ResourceBuilder release(decltype(ResourceDescriptor::release) callback) const {
+    return ResourceBuilder(ResourceDescriptor{
+      descriptor_.name, descriptor_.modes, descriptor_.configure, descriptor_.read,
+      descriptor_.write, descriptor_.analog, descriptor_.pwm, callback
+    });
+  }
+
+  constexpr ResourceDescriptor build() const {
+    return descriptor_;
+  }
+
+private:
+  explicit constexpr ResourceBuilder(ResourceDescriptor descriptor)
+    : descriptor_(descriptor) {}
+
+  ResourceDescriptor descriptor_;
+};

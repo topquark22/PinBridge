@@ -238,7 +238,7 @@ bool registerResource(const ResourceDescriptor& descriptor,
                       void* context = nullptr);
 ```
 
-Register a resource before starting the controller. The descriptor supplies the name, an optional supported-mode bitmask, and a callback pointer for each supported operation; use `nullptr` for absent operations. At least one callback is required. If `configure` is non-null, the mask must contain at least one supported mode and no unknown bits; if null, the mask must be zero. The descriptor need not expose every GPIO operation.
+Register a resource before starting the controller. The descriptor supplies the name, an optional supported-mode bitmask, and a callback pointer for each supported operation; use `nullptr` for absent operations. At least one callback is required. If `configure` is non-null, the mask must contain at least one supported mode and no unknown bits; if null, the mask must be zero. The descriptor need not expose every GPIO operation. The optional C++11 `ResourceBuilder` constructs the same aggregate using named chainable callback setters (see [ResourceBuilder](../docs/GPIO.md#resourcebuilder)); positional initializers remain supported.
 
 - Return true if the resource is successfully registered.
 - Return false for an active controller, null or invalid name, duplicate name, invalid descriptor or exhausted registry capacity. Leave the existing registrations unchanged.

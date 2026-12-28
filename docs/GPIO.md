@@ -44,6 +44,58 @@ At least one operation or configuration mode must be present. Set modes
 to zero if configure is null; otherwise at least one supported mode
 must be declared and no undefined mode bits may be set.
 
+## ResourceBuilder
+
+ResourceBuilder is an optional C++11 helper for constructing a descriptor
+without remembering the positional order of its callbacks:
+
+```cpp
+static const ResourceDescriptor led =
+  ResourceBuilder("led").write(writeLed).build();
+```
+
+This is equivalent to the existing aggregate initialization:
+
+```cpp
+static const ResourceDescriptor led = {
+  "led", 0, nullptr, nullptr, writeLed, nullptr, nullptr, nullptr
+};
+```
+
+Use any of the following chainable operations in any order:
+
+| Operation | Descriptor field set |
+|---|---|
+| `configure(modes, callback)` | Supported mode mask and configure callback |
+| `read(callback)` | Digital read |
+| `write(callback)` | Digital write |
+| `analog(callback)` | Analog read |
+| `pwm(callback)` | PWM output |
+| `release(callback)` | Explicit release |
+| `build()` | Return a ResourceDescriptor by value |
+
+All callbacks are initially null and the mode mask is zero. Each
+operation returns a new builder with that field replaced; the original
+builder is unchanged. Repeating an operation replaces its previous
+callback. Pass the same callback signatures as for ResourceDescriptor.
+The normal registration checks, including the mode mask and supported
+capabilities, still apply.
+
+The builder is constexpr in C++11 and can be evaluated at compile time
+when supplied constant-expression arguments, such as ordinary function
+pointers. Captureless lambdas can also be used; constant evaluation of
+their conversion to function pointers depends on the C++ standard.
+There is no allocation or change to the descriptor's layout.
+
+**Lifetime:** Store the completed descriptor in a static or otherwise
+sufficiently long-lived object before registering it. Do not pass
+`ResourceBuilder("led").write(writeLed).build()` directly to
+`registerResource()`, which borrows the descriptor rather than copying
+it. Its name and any registered context must also remain valid.
+
+Existing positional initializers are fully supported. Neither the wire
+protocol nor the Python API changes.
+
 ## Mode enum and mask
 
 ResourceMode is a numeric mode passed to configure(). The modes field
@@ -142,9 +194,8 @@ ResourceStatus writeLed(void*, bool value) {
   return ResourceStatus::Ok;
 }
 
-static const ResourceDescriptor led = {
-  "led", 0, nullptr, nullptr, writeLed, nullptr, nullptr, nullptr
-};
+static const ResourceDescriptor led =
+  ResourceBuilder("led").write(writeLed).build();
 
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
@@ -214,10 +265,12 @@ ResourceStatus releaseLed(void* context) {
   return ResourceStatus::Ok;
 }
 
-static const ResourceDescriptor led = {
-  "out", ResourceModeOutput, configureLed, nullptr,
-  writeLed, nullptr, nullptr, releaseLed
-};
+static const ResourceDescriptor led =
+  ResourceBuilder("out")
+    .configure(ResourceModeOutput, configureLed)
+    .write(writeLed)
+    .release(releaseLed)
+    .build();
 
 void setup() {
   digitalWrite(LED_BUILTIN, LOW);
