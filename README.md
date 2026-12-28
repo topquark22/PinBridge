@@ -73,8 +73,8 @@ from pypinbridge import PinBridge
 
 with PinBridge(port="COM3", expected_app="ThresholdDemo",
                expected_appver="1.0.0") as bridge:
-    bridge.call("setThreshold", {"value": 42})
-    print(bridge.call("getThreshold")["value"])  # 42
+    bridge.rpc.setThreshold(value=42)
+    print(bridge.rpc.getThreshold()["value"])  # 42
 ```
 
 Select the actual serial port on your host. The method names, argument and
@@ -82,9 +82,16 @@ result fields, and callback implementations are defined by the sketch.
 The host discovers registered method names and whether they use the read or
 write operation; their argument and result schemas are application contracts.
 
+The keyword-argument RPC interface is available in the current PyPinBridge
+source. The published PyPinBridge 1.0.0 release uses the explicit
+`bridge.call("setThreshold", {"value": 42})` and
+`bridge.call("getThreshold")` forms, which remain supported. See the
+[named methods guide](docs/METHODS.md#invoke-from-pypinbridge) for both APIs.
+
 The paired [RPC example](https://github.com/topquark22/PyPinBridge/tree/main/examples/rpc)
 in PyPinBridge shows the same pattern with an ordinary C++ function: the
-host supplies two integers to an `add` method and receives their sum.
+host supplies two integers to an `add` method and receives their sum. For
+RPC-only applications, PyPinBridge also provides the `RPC` context manager.
 The code executes on the Arduino. More complex contracts can register custom
 SMP service groups with their own commands and versioned metadata.
 

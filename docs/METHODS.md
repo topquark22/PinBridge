@@ -113,8 +113,8 @@ from pypinbridge import PinBridge
 with PinBridge(port="COM3", expected_app="ThresholdDemo",
                expected_appver="1.0.0") as bridge:
     print(bridge.methods())
-    bridge.call("setThreshold", {"value": 42})
-    result = bridge.call("getThreshold")
+    bridge.rpc.setThreshold(value=42)
+    result = bridge.rpc.getThreshold()
     print(result["value"])
 ```
 
@@ -122,6 +122,38 @@ PyPinBridge selects the registered SMP operation automatically and
 removes the verified session token from the result dictionary. Its
 named-method API requires the expected application identity/version
 to be configured or explicitly confirmed.
+
+The keyword-argument interface is available in the current PyPinBridge
+source. It accepts keyword arguments only and returns the same result
+mapping as the explicit `bridge.call()` API. The latter remains useful
+when the method name is determined programmatically and is supported by
+the published PyPinBridge 1.0.0 release:
+
+```python
+from pypinbridge import PinBridge
+
+with PinBridge(port="COM3", expected_app="ThresholdDemo",
+               expected_appver="1.0.0") as bridge:
+    bridge.call("setThreshold", {"value": 42})
+    result = bridge.call("getThreshold")
+    print(result["value"])
+```
+
+For RPC-only applications, the current PyPinBridge source also provides
+an `RPC` context manager that owns the connection and skips GPIO discovery
+by default:
+
+```python
+from pypinbridge import RPC
+
+with RPC(port="COM3", app="ThresholdDemo", appver="1.0.0") as rpc:
+    rpc.setThreshold(value=42)
+    print(rpc.getThreshold()["value"])
+```
+
+The `app` and `appver` arguments are aliases for `expected_app` and
+`expected_appver`. See the [PyPinBridge methods guide](https://github.com/topquark22/PyPinBridge/blob/main/docs/SKETCH_SERVICES.md)
+for the full invocation and connection-lifetime semantics.
 
 For complex interfaces shared across sketches or libraries, prefer a
 [custom versioned SMP service](SERVICES.md). Use named methods for

@@ -107,9 +107,13 @@ from pypinbridge import PinBridge
 with PinBridge(port="COM3", expected_app="ThresholdDemo",
                expected_appver="1.0.0") as bridge:
     print(bridge.methods())
-    bridge.call("setThreshold", {"value": 42})
-    print(bridge.call("getThreshold")["value"])
+    bridge.rpc.setThreshold(value=42)
+    print(bridge.rpc.getThreshold()["value"])
 ```
+
+The keyword-argument interface requires a PyPinBridge build supporting
+`bridge.rpc`; see [Named methods](METHODS.md#invoke-from-pypinbridge) for
+compatibility with PyPinBridge 1.0.0 and the explicit invocation API.
 
 No GPIO resources are registered by this sketch. Group 64 is absent,
 while the metadata and named-method services remain available.
@@ -120,7 +124,15 @@ The [RPC example in PyPinBridge](https://github.com/topquark22/PyPinBridge/tree/
 contains both the Arduino sketch and its Python client. It demonstrates
 calling a single sketch-defined C++ function with two arguments and
 receiving its return value in the same RPC transaction. No GPIO wiring
-is required.
+is required. Upload the paired RpcDemo sketch, then use the dedicated
+RPC interface from the current PyPinBridge source:
+
+```python
+from pypinbridge import RPC
+
+with RPC(port="COM3", app="RpcDemo", appver="1.0.0") as rpc:
+    print(rpc.add(a=17, b=25)["result"])  # 42
+```
 
 ## Raspberry Pi compatibility test
 
