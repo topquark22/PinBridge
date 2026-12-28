@@ -1,0 +1,84 @@
+#######################################
+# Syntax Coloring Map For PinBridge
+#######################################
+
+#######################################
+# Datatypes (KEYWORD1)
+#######################################
+
+PinBridge	KEYWORD1
+PinBridgeTransport	KEYWORD1
+ResourceBuilder	KEYWORD1
+ResourceDescriptor	KEYWORD1
+ResourceMode	KEYWORD1
+ResourceModeMask	KEYWORD1
+ResourceStatus	KEYWORD1
+MethodDescriptor	KEYWORD1
+ServiceCommand	KEYWORD1
+ServiceDescriptor	KEYWORD1
+ServiceHandler	KEYWORD1
+ServiceRequest	KEYWORD1
+ServiceReply	KEYWORD1
+ServiceStatus	KEYWORD1
+
+#######################################
+# Methods and Functions (KEYWORD2)
+#######################################
+
+begin	KEYWORD2
+update	KEYWORD2
+end	KEYWORD2
+setApplicationInfo	KEYWORD2
+registerResource	KEYWORD2
+registerMethod	KEYWORD2
+registerService	KEYWORD2
+readByte	KEYWORD2
+writeByte	KEYWORD2
+configure	KEYWORD2
+read	KEYWORD2
+write	KEYWORD2
+analogRead	KEYWORD2
+analogWrite	KEYWORD2
+release	KEYWORD2
+build	KEYWORD2
+operation	KEYWORD2
+command	KEYWORD2
+fieldCount	KEYWORD2
+has	KEYWORD2
+getUInt	KEYWORD2
+getInt	KEYWORD2
+getBool	KEYWORD2
+getText	KEYWORD2
+getBytes	KEYWORD2
+putUInt	KEYWORD2
+putInt	KEYWORD2
+putBool	KEYWORD2
+putText	KEYWORD2
+putBytes	KEYWORD2
+ok	KEYWORD2
+managementError	KEYWORD2
+serviceError	KEYWORD2
+
+#######################################
+# Constants (LITERAL1)
+#######################################
+
+Input	LITERAL1
+InputPullUp	LITERAL1
+Output	LITERAL1
+ResourceModeInput	LITERAL1
+ResourceModeInputPullUp	LITERAL1
+ResourceModeOutput	LITERAL1
+Ok	LITERAL1
+Unsupported	LITERAL1
+BadMode	LITERAL1
+BadValue	LITERAL1
+NotConfigured	LITERAL1
+WrongMode	LITERAL1
+Failed	LITERAL1
+Busy	LITERAL1
+ServiceRead	LITERAL1
+ServiceWrite	LITERAL1
+PINBRIDGE_RESOURCE_CAPACITY	LITERAL1
+PINBRIDGE_METHOD_CAPACITY	LITERAL1
+PINBRIDGE_NO_DEFAULT_TRANSPORT	LITERAL1
