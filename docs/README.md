@@ -1,6 +1,6 @@
 # PinBridge documentation
 
-PinBridge 1.0.0 is an Arduino C++ library for exposing sketch-defined
+PinBridge 1.1.0 is an Arduino C++ library for exposing sketch-defined
 resources, methods and application services over USB serial using SMP v2.
 The initial hardware target is the classic Arduino Nano (ATmega328P).
 The sketch owns the hardware; the host sees only the interface that the

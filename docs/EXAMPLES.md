@@ -70,7 +70,7 @@ debounce algorithm.
 | button | Debounced Nano D2 input | Digital read |
 | led | LED_BUILTIN | Digital write |
 
-The sketch leaves the default application identity (PinBridge, 1.0.0).
+The sketch leaves the default application identity (PinBridge, 1.1.0).
 The resource name is button, not switch, and the built-in LED has no
 read, configure or release callback. The example configures the LED
 as OUTPUT but does not explicitly set an initial output level.
@@ -79,7 +79,7 @@ as OUTPUT but does not explicitly set an initial output level.
 from pypinbridge import PinBridge
 
 with PinBridge(port="COM3", expected_app="PinBridge",
-               expected_appver="1.0.0") as bridge:
+               expected_appver="1.1.0") as bridge:
     print(bridge.arduino.digitalRead("button"))
     bridge.arduino.digitalWrite("led", 0)
 ```
@@ -231,7 +231,7 @@ contains both the Arduino sketch and its Python client. It demonstrates
 calling a single sketch-defined C++ function with two arguments and
 receiving its return value in the same RPC transaction. No GPIO wiring
 is required. Upload the paired RpcDemo sketch, then use the dedicated
-RPC interface from the current PyPinBridge source:
+RPC interface from PyPinBridge 1.1.0:
 
 ```python
 from pypinbridge import RPC

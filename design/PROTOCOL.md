@@ -2,7 +2,7 @@
 
 **Status:** Interface v2.0 implemented; native tests pass, classic Nano build and hardware qualification pending.
 
-**PinBridge interface release:** 2.0 (private service contracts; library release 1.0.0)
+**PinBridge interface release:** 2.0 (private service contracts; library release 1.1.0)
 
 This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. This revision supersedes the implemented v1.0 physical-pin GPIO contract with an explicitly registered, callback-based resource contract. It is an incompatible change to the private GPIO and metadata interfaces, not to SMP itself. A host must check the private service versions before using this interface; the former physical-pin contract is not implemented by this revision.
 
@@ -107,8 +107,8 @@ Read commands discover a device and its service contracts. Write command 3 estab
 
 | ID | Operation | Request map | Success response map |
 |---:|---|---|---|
-| 0 | read | `{}` | `{"arch":"AVR","lib":"1.0.0"}` |
-| 1 | read | `{}` | `{"app":"PinBridge","appver":"1.0.0"}` |
+| 0 | read | `{}` | `{"arch":"AVR","lib":"1.1.0"}` |
+| 1 | read | `{}` | `{"app":"PinBridge","appver":"1.1.0"}` |
 | 2 | read | `{"group":64}` | `{"name":"org.pinbridge.gpio","major":2,"minor":0}` |
 | 3 | write | `{"sid": h'0123456789ABCDEF'}` | `{"sid": h'0123456789ABCDEF'}` |
 

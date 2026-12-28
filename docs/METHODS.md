@@ -123,8 +123,8 @@ removes the verified session token from the result dictionary. Its
 named-method API requires the expected application identity/version
 to be configured or explicitly confirmed.
 
-The keyword-argument interface is available in the current PyPinBridge
-source. It accepts keyword arguments only and returns the same result
+The keyword-argument interface is available in PyPinBridge 1.1.0.
+It accepts keyword arguments only and returns the same result
 mapping as the explicit `bridge.call()` API. The latter remains useful
 when the method name is determined programmatically and is supported by
 the published PyPinBridge 1.0.0 release:
@@ -139,7 +139,7 @@ with PinBridge(port="COM3", expected_app="ThresholdDemo",
     print(result["value"])
 ```
 
-For RPC-only applications, the current PyPinBridge source also provides
+For RPC-only applications, PyPinBridge 1.1.0 also provides
 an `RPC` context manager that owns the connection and skips GPIO discovery
 by default:
 

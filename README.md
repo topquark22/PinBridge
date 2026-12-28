@@ -82,8 +82,8 @@ result fields, and callback implementations are defined by the sketch.
 The host discovers registered method names and whether they use the read or
 write operation; their argument and result schemas are application contracts.
 
-The keyword-argument RPC interface is available in the current PyPinBridge
-source. The published PyPinBridge 1.0.0 release uses the explicit
+The keyword-argument RPC interface is available in PyPinBridge 1.1.0.
+The published PyPinBridge 1.0.0 release uses the explicit
 `bridge.call("setThreshold", {"value": 42})` and
 `bridge.call("getThreshold")` forms, which remain supported. See the
 [named methods guide](docs/METHODS.md#invoke-from-pypinbridge) for both APIs.
