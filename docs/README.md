@@ -20,6 +20,20 @@ sketch explicitly registers.
 - [Custom SMP services and typed payloads](SERVICES.md)
 - [Build-time configuration and resource limits](CONFIGURATION.md)
 
+## Generated C++ API reference
+
+The public headers include Doxygen comments. With Doxygen installed,
+run the following from the repository root:
+
+```sh
+doxygen Doxyfile
+```
+
+Open `build/doxygen/index.html` to browse the generated HTML reference.
+The configuration covers the four public headers, omits private
+implementation details and does not require Graphviz or LaTeX.
+Generated files are not committed to the repository.
+
 ## Integration and development
 
 - [Wire protocol reference](PROTOCOL.md)

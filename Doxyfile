@@ -1,0 +1,28 @@
+# PinBridge public C++ API documentation
+# Run from the repository root: doxygen Doxyfile
+
+PROJECT_NAME           = PinBridge
+PROJECT_BRIEF          = "Remote procedure calls and discoverable embedded services for Arduino"
+OUTPUT_DIRECTORY       = build
+
+# Document the public API headers without scanning the protocol internals.
+INPUT                  = src/PinBridge.h \
+                         src/PinBridgeResources.h \
+                         src/PinBridgeServices.h \
+                         src/PinBridgeTransport.h
+RECURSIVE              = NO
+STRIP_FROM_PATH        = .
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_LOCAL_CLASSES  = NO
+EXCLUDE_SYMBOLS        = pinbridge::detail pinbridge::detail::*
+OPTIMIZE_OUTPUT_FOR_C  = NO
+MARKDOWN_SUPPORT       = YES
+
+# Generate a browsable local HTML reference without extra tool dependencies.
+GENERATE_HTML          = YES
+HTML_OUTPUT            = doxygen
+GENERATE_TREEVIEW      = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
