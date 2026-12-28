@@ -75,8 +75,9 @@ chunking contract rather than a larger arbitrary CBOR object.
 ## TinyCBOR-Embedded configuration
 
 PinBridge depends on the distinct Arduino package
-[TinyCBOR-Embedded 1.0.0](https://github.com/topquark22/TinyCBOR-Embedded),
-based on upstream TinyCBOR v7.1. It includes the C encoder/parser
+[TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded), version
+1.0.0 or a compatible newer release. Version 1.0.0 is based on upstream
+TinyCBOR v7.1. It includes the C encoder/parser
 via TinyCBOREmbedded.h; the C++ convenience singleton is not needed.
 Use the shipped default AUTO profile, which resolves to MINIMAL
 on the classic Nano. The library's default recursion bound is 8 on

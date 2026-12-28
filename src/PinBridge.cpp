@@ -21,7 +21,7 @@ constexpr uint16_t BadResource = 1;
 constexpr uint16_t BadMethod = 1;
 constexpr uint16_t NoSession = 1;
 constexpr uint8_t UpdateBudget = 64;
-const char Version[] = "0.2.0"; // Library release; independent of service versions.
+const char Version[] = "1.0.0"; // Library release; independent of service versions.
 
 const char* architecture() {
 #if defined(ARDUINO_ARCH_AVR) || defined(__AVR__) || defined(ARDUINO_AVR_NANO)

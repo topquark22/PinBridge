@@ -86,7 +86,7 @@ setApplicationInfo() accepts nonempty NUL-terminated UTF-8 strings of
 1–24 bytes each. The name and version are borrowed, not copied, and
 must remain valid and unchanged while registered. Use string literals
 or other long-lived storage. The default values are PinBridge and
-0.2.0, which is the current library version.
+1.0.0, which is the current library version.
 
 Choose stable names and versions that describe the interface your
 sketch exposes. A client can use them to reject an incompatible

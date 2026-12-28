@@ -8,9 +8,9 @@
 
 If the compiler reports that TinyCBOREmbedded.h or tinycbor-export.h
 is missing, verify the installation layout from
-[Getting started](GETTING_STARTED.md). PinBridge 0.2.0 uses
-TinyCBOR-Embedded package 1.0.0; the original tinycbor fork or a
-staged old C core is not the correct dependency.
+[Getting started](GETTING_STARTED.md). PinBridge 1.0.0 uses
+TinyCBOR-Embedded package 1.0.0 or a compatible newer release; the original
+tinycbor fork or a staged old C core is not the correct dependency.
 
 - Use the checkout of TinyCBOR-Embedded that contains src/TinyCBOREmbedded.h.
 - Confirm each library has library.properties and src directly under its
@@ -109,7 +109,7 @@ version 2 envelope, not raw SMP or ASCII GPIO commands.
 ### Wrong application or contract version
 
 Use the appropriate example and verify the metadata identity. Minimal
-reports Minimal 1.0.0; basic_gpio uses the default PinBridge 0.2.0;
+reports Minimal 1.0.0; basic_gpio uses the default PinBridge 1.0.0;
 named_methods reports ThresholdDemo 1.0.0. Group 64 and group 65 use
 private contract version 2.0; group 66 uses 1.0. The old numeric-pin
 GPIO contract is incompatible. Do not remove a client-side application

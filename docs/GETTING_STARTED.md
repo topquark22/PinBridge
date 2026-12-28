@@ -7,9 +7,10 @@
 - A classic Arduino Nano with an ATmega328P and a USB serial connection.
 - Arduino IDE with the Arduino AVR Boards core installed (or Arduino CLI
   with that core).
-- PinBridge 0.2.0 and
+- PinBridge 1.0.0 and
   [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded)
-  Arduino package version 1.0.0, based on upstream TinyCBOR v7.1.
+  Arduino package version 1.0.0 or a compatible newer release (1.0.0 is
+  based on upstream TinyCBOR v7.1).
 - A host computer, for example a Raspberry Pi or Windows PC, with a
   compatible SMP client. [PyPinBridge](https://github.com/topquark22/PyPinBridge)
   is the companion Python library.
@@ -56,7 +57,7 @@ Arduino/
 PinBridge's library.properties declares:
 
 ```properties
-depends=TinyCBOR-Embedded (=1.0.0)
+depends=TinyCBOR-Embedded (>=1.0.0)
 ```
 
 Install TinyCBOR-Embedded manually while it is not available in Arduino

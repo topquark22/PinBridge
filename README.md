@@ -45,7 +45,7 @@ are planned portability targets, not currently supported boards.
 3. Install [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded)
    (Arduino package version 1.0.0, based on upstream TinyCBOR v7.1) in the
    same way, in your sketchbook's `libraries/TinyCBOR-Embedded` directory.
-   PinBridge declares this exact version in `library.properties`. Until the
+   PinBridge declares this minimum version in `library.properties`. Until the
    dependency is available in Arduino Library Manager, install it manually.
    Its default AUTO configuration selects MINIMAL on the classic Nano; no
    staging script or manual CMake build is needed.

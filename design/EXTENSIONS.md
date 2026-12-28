@@ -261,7 +261,7 @@ SMP framing, CRC and a logical session token do not authenticate a peer or autho
 ## 9. Decisions remaining
 
 - Exact descriptor, request-view, reply-builder and status API signatures.
-- Qualify the selected TinyCBOR-Embedded backend, including the Arduino port's upstream security fixes, bounded memory, flash footprint and AVR compatibility; the Arduino package version is pinned in `library.properties`.
+- Qualify the selected TinyCBOR-Embedded backend, including the Arduino port's upstream security fixes, bounded memory, flash footprint and AVR compatibility; the minimum Arduino package version is declared in `library.properties`.
 - Maximum registry size and measured SRAM/stack use on the classic Nano; use incremental discovery and fixed buffer limits.
 - Detailed RF24 and other application service contracts and CDDL schemas.
 - Service group allocation guidance for additional libraries and multiple instances.
