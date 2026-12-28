@@ -64,10 +64,11 @@ With the Arduino AVR board core installed and the PinBridge repository
 within your Arduino libraries directory:
 
 ```sh
-arduino-cli compile --fqbn arduino:avr:nano tests/arduino/nano_foundation
+arduino-cli compile --fqbn arduino:avr:nano extras/nano_foundation
 ```
 
-Alternatively, open the `nano_foundation.ino` sketch in Arduino IDE or VS Code
+Alternatively, open the [nano_foundation.ino](../extras/nano_foundation/nano_foundation.ino)
+sketch in Arduino IDE or VS Code
 and select the classic ATmega328P Nano. Use the processor/bootloader option
 appropriate for your board when uploading. The sketch prints a single
 PASS/FAIL result on the serial port at 115200 baud. It checks named registry registration/discovery and CRC logic and does not drive

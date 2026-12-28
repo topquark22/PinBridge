@@ -105,12 +105,15 @@ board/core, processor and port. See [Installation](GETTING_STARTED.md).
 
 ## Nano foundation smoke sketch
 
+The internal test sketch is kept under `extras/`, separate from the
+user-facing Arduino examples and automated test scripts.
+
 Open
-[nano_foundation.ino](../tests/arduino/nano_foundation/nano_foundation.ino)
+[nano_foundation.ino](../extras/nano_foundation/nano_foundation.ino)
 or build from the repository root with both libraries installed:
 
 ```sh
-arduino-cli compile --fqbn arduino:avr:nano tests/arduino/nano_foundation
+arduino-cli compile --fqbn arduino:avr:nano extras/nano_foundation
 ```
 
 If uploaded to the Nano, this separate local test prints
