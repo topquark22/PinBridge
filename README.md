@@ -59,9 +59,6 @@ are planned portability targets, not currently supported boards.
 4. Select **Arduino Nano** in the IDE, choose the processor/bootloader and
    serial port appropriate to your board, and compile and upload the example.
 
-Remove duplicate or obsolete TinyCBOR installations to prevent conflicting
-headers and symbols.
-
 ## Quick start
 
 ### Remote procedure calls (RPC)
