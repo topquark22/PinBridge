@@ -65,7 +65,7 @@ are planned portability targets, not currently supported boards.
 
 The [named methods example](examples/named_methods/named_methods.ino) registers
 two methods that read and change the state of a C++ application object on the
-Arduino. Neither method requires GPIO. Once the sketch is uploaded, a Python
+Arduino. Once the sketch is uploaded, a Python
 program on the host can call them using PyPinBridge:
 
 ```python
