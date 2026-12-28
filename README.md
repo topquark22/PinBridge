@@ -142,6 +142,72 @@ SMP envelope and session protocol are unchanged. The default fixed registry
 capacities are eight resources, four methods and four custom services. See
 the Arduino API for the resource/method build-time capacity overrides.
 
+## Using PinBridge with GPIOUtils
+
+PinBridge is designed to complement [GPIOUtils](https://github.com/topquark22/GPIOUtils),
+a toolkit for composable, non-blocking Arduino code. Together with PyPinBridge,
+they form three complementary layers:
+
+- **GPIOUtils** handles local signal conditioning, input events, timing and
+  output control on the microcontroller.
+- **PinBridge** exposes selected signals, application state and operations to
+  a host through named resources and remote procedure calls.
+- **PyPinBridge** lets a Python application discover and access those resources
+  and methods without needing to know the Arduino's pin assignments or
+  internal implementation.
+
+For example, the sketch can use Debounce to filter a mechanical switch,
+Dejitter or Schmitt to condition an analog signal, or PeriodicTimer and
+TimedOutput to manage local timing. A PinBridge callback can return the
+processed state rather than a raw pin reading, while a registered method can
+request an application action or change a configuration parameter. The
+underlying processing and timing remain on the Arduino, even when no host
+is connected. They do not depend on the frequency of host requests.
+
+The [basic_gpio example](examples/basic_gpio/basic_gpio.ino) demonstrates this
+integration with a debounced button and the built-in LED. Install GPIOUtils
+alongside PinBridge to compile this example. The following reduced version
+shows how to expose just the debounced input:
+
+```cpp
+#include <GPIOUtils.h>
+#include <PinBridge.h>
+
+Debounce button(2, INPUT_PULLUP, 25);
+PinBridge bridge;
+bool ready = false;
+
+static const ResourceDescriptor buttonResource = {
+  "button", 0, nullptr,
+  [](void*, bool& value) -> ResourceStatus {
+    value = button.stable();
+    return ResourceStatus::Ok;
+  },
+  nullptr, nullptr, nullptr, nullptr
+};
+
+void setup() {
+  button.begin();
+  ready = bridge.registerResource(buttonResource) && bridge.begin();
+}
+
+void loop() {
+  button.read();
+  if (ready) {
+    bridge.update();
+  }
+}
+```
+
+GPIOUtils samples the switch on Nano D2 and applies a 25 ms debounce interval
+locally. PinBridge exposes the stable logic level as the read-only resource
+`button`. From a connected PyPinBridge client, the host simply calls
+`bridge.gpio.read("button")` (or `bridge.arduino.digitalRead("button")`).
+
+Both libraries are serviced cooperatively in the sketch's loop, without
+requiring an RTOS. GPIOUtils remains optional: PinBridge has no compile-time
+dependency on it, and can expose any application-defined callback.
+
 ## Development status and testing
 
 PinBridge is under active development. The revised architecture passes native
