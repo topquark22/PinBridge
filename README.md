@@ -1,10 +1,16 @@
 # PinBridge
 
-PinBridge is a lightweight Arduino C++ library that turns an embedded controller
-into a discoverable service endpoint for a host computer. Its first reference
-services are named GPIO resources and application methods, allowing a Raspberry
-Pi or another host to access explicitly exposed signals and invoke sketch-defined
-operations over a USB serial connection.
+PinBridge is a lightweight Arduino C++ framework for remote procedure calls
+(RPC) and discoverable embedded services. It allows a Raspberry Pi or another
+host computer to invoke explicitly registered C++ functions and object methods
+on a microcontroller, pass typed arguments and receive results over USB serial.
+
+GPIO is one application of this framework, not its defining purpose. A sketch
+can expose named digital or analog signals, change configuration parameters,
+query application state, trigger an action, or implement an entirely custom
+service without exposing any physical pins. The sketch retains control of
+its hardware and application logic; PinBridge provides the communication and
+dispatch layer.
 
 The companion Python client, [PyPinBridge](https://github.com/topquark22/PyPinBridge),
 is developed separately. The Arduino library is independent of Raspberry Pi
@@ -12,12 +18,13 @@ hardware and Python.
 
 ## Features
 
+- Remote procedure calls to sketch-defined functions or object methods,
+  with bounded typed arguments, results and application-specific error codes.
+- Registration of custom application services with typed request and reply APIs.
+- Discoverable methods, versioned services, resource names and supported operations.
 - Named digital, analog and PWM resources with explicitly registered callbacks.
-- Discoverable resource names, supported operations, methods and versioned services.
 - No direct GPIO access or implicit pin configuration by PinBridge; the sketch
   owns and services its hardware (including GPIOUtils objects, if used).
-- Named application methods (RPC) with bounded typed arguments and results.
-- Registration of custom application services with typed request and reply APIs.
 - A cooperative, bounded protocol server that can run alongside the rest of
   an Arduino sketch without an RTOS.
 - [MCUmgr Simple Management Protocol (SMP)](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_protocol.html)
@@ -56,6 +63,35 @@ Remove duplicate or obsolete TinyCBOR installations to prevent conflicting
 headers and symbols.
 
 ## Quick start
+
+### Remote procedure calls (RPC)
+
+The [named methods example](examples/named_methods/named_methods.ino) registers
+two methods that read and change the state of a C++ application object on the
+Arduino. Neither method requires GPIO. Once the sketch is uploaded, a Python
+program on the host can call them using PyPinBridge:
+
+```python
+from pypinbridge import PinBridge
+
+with PinBridge(port="COM3", expected_app="ThresholdDemo",
+               expected_appver="1.0.0") as bridge:
+    bridge.call("setThreshold", {"value": 42})
+    print(bridge.call("getThreshold")["value"])  # 42
+```
+
+Select the actual serial port on your host. The method names, argument and
+result fields, and callback implementations are defined by the sketch.
+The host discovers registered method names and whether they use the read or
+write operation; their argument and result schemas are application contracts.
+
+The paired [RPC example](https://github.com/topquark22/PyPinBridge/tree/main/examples/rpc)
+in PyPinBridge shows the same pattern with an ordinary C++ function: the
+host supplies two integers to an `add` method and receives their sum.
+The code executes on the Arduino. More complex contracts can register custom
+SMP service groups with their own commands and versioned metadata.
+
+### Named GPIO resources
 
 The [minimal example](examples/minimal/minimal.ino) exposes a switch on D2
 and the onboard LED, using sketch-defined callbacks. For a single LED resource,
@@ -101,10 +137,7 @@ port with sketch debug output.
 
 Register only the resources and operations that the host is intended to access
 before calling `begin()`. A fixed input can expose a cached or debounced value;
-the sketch decides its sampling schedule. The [named methods example](examples/named_methods/named_methods.ino)
-shows how to register "setThreshold" and "getThreshold" for an application
-object, without exposing any GPIO. Custom SMP services remain available for
-more elaborate contracts.
+the sketch decides its sampling schedule.
 
 The GPIO and metadata private service contracts are now v2.0; old numeric-pin
 clients must be updated. Named methods use group 66 (contract v1.0), and the
