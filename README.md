@@ -121,6 +121,11 @@ void loop() {
 }
 ```
 
+Keep the completed descriptor in a static or otherwise long-lived object.
+**Do not** pass `ResourceBuilder("led").write(writeLed).build()` directly to
+`registerResource()`: PinBridge borrows the descriptor, and the temporary
+would be destroyed at the end of the statement.
+
 Connect the Nano to your host over USB and communicate at 115200 baud (8N1,
 no flow control). Call `update()` regularly to service the protocol; it does
 not wait for a host to connect.
