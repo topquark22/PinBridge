@@ -59,6 +59,14 @@ are planned portability targets, not currently supported boards.
 4. Select **Arduino Nano** in the IDE, choose the processor/bootloader and
    serial port appropriate to your board, and compile and upload the example.
 
+Install the companion Python client from
+[PyPI](https://pypi.org/project/PyPinBridge/) on the host computer
+(Python 3.11 or later), preferably in a virtual environment:
+
+```sh
+python -m pip install PyPinBridge
+```
+
 ## Quick start
 
 ### Remote procedure calls (RPC)
