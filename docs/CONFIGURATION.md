@@ -12,11 +12,13 @@ The firmware makes no automatic pin, heap or board-profile allocation.
 | Macro | Default | Effect |
 |---|---:|---|
 | PINBRIDGE_RESOURCE_CAPACITY | 8 | Number of registered GPIO resources (1–255). |
-| PINBRIDGE_METHOD_CAPACITY | 4 | Number of registered named methods (1–255). |
+| PINBRIDGE_METHOD_CAPACITY | 16 | Number of registered named methods (1–255). |
 | PINBRIDGE_NO_DEFAULT_TRANSPORT | Undefined | If defined, omits the default constructor and default Arduino Serial transport. |
 
 The maximum accepted capacity value is a type/compile-time limit,
 not a recommendation for AVR. Even unused entries cost SRAM.
+On the classic Nano, each method entry uses six bytes of SRAM,
+so the default method array uses 96 bytes (72 more than before).
 Reducing capacities can save memory when the application requires
 fewer resources. Zero capacity is not accepted; a sketch may simply
 register no resources/methods. The default-transport macro is

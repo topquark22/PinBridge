@@ -8,7 +8,7 @@
 #define PINBRIDGE_RESOURCE_CAPACITY 8
 #endif
 #ifndef PINBRIDGE_METHOD_CAPACITY
-#define PINBRIDGE_METHOD_CAPACITY 4
+#define PINBRIDGE_METHOD_CAPACITY 16
 #endif
 
 namespace pinbridge {
