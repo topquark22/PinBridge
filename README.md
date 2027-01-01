@@ -20,6 +20,8 @@ hardware and Python.
 
 - Remote procedure calls to sketch-defined functions or object methods,
   with bounded typed arguments, results and application-specific error codes.
+- Up to 10 named RPC methods can be registered per PinBridge instance by
+  default (configurable at build time).
 - Registration of custom application services with typed request and reply APIs.
 - Discoverable methods, versioned services, resource names and supported operations.
 - Named digital, analog and PWM resources with explicitly registered callbacks.
