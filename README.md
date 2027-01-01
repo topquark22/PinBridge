@@ -158,7 +158,7 @@ the sketch decides its sampling schedule.
 The GPIO and metadata private service contracts are now v2.0; old numeric-pin
 clients must be updated. Named methods use group 66 (contract v1.0), and the
 SMP envelope and session protocol are unchanged. The default fixed registry
-capacities are eight resources, sixteen methods and four custom services. See
+capacities are eight resources, ten methods and four custom services. See
 the Arduino API for the resource/method build-time capacity overrides.
 
 ## Using PinBridge with GPIOUtils

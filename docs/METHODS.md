@@ -40,7 +40,7 @@ bool registerMethod(const MethodDescriptor& descriptor,
 ServiceHandler is the same typed request/reply callback used by custom
 services. Supply a non-null handler and long-lived descriptor and context.
 Register before begin() and check for failure. The default capacity is
-sixteen methods. A successful registration does not invoke the handler.
+ten methods. A successful registration does not invoke the handler.
 
 ## Method arguments and result
 
