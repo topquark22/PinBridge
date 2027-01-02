@@ -81,6 +81,8 @@ python -m pip install PyPinBridge
 
 ## [Online documentation](https://topquark22.github.io/PinBridge)
 
+Includes full user manual, tutorials, and workbooks.
+
 ## Quick start
 
 ### Remote procedure calls (RPC)
