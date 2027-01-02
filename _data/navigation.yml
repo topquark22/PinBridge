@@ -110,6 +110,10 @@
   url: "/tutorials/custom-smp-service/"
   section: tutorials
   level: 1
+- title: "10. Recover from a disconnect or reset"
+  url: "/tutorials/session-recovery/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook

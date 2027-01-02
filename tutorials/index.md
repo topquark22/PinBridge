@@ -23,5 +23,5 @@ For each tutorial, create a new sketch, select the correct Nano processor/bootlo
 7. [Migrate an RPi.GPIO program]({{ '/tutorials/rpi-gpio-migration/' | relative_url }}) — Map logical Raspberry Pi GPIO numbers to named Arduino resources.
 8. [Autonomous control with remote configuration]({{ '/tutorials/autonomous-control/' | relative_url }}) — Keep timing and local control in the sketch; configure it from Python.
 9. [Define a custom SMP service]({{ '/tutorials/custom-smp-service/' | relative_url }}) — Register a versioned group with command IDs and a typed client wrapper.
-10. Recover from a disconnect or reset (planned) — Reopen the connection, obtain new handles and reconcile state.
+10. [Recover from a disconnect or reset]({{ '/tutorials/session-recovery/' | relative_url }}) — Reopen the connection, obtain new handles and reconcile state.
 11. Remote temperature monitor (planned) — Combine local sampling, a configurable temperature alarm and host monitoring.
