@@ -150,6 +150,10 @@
   url: "/workbook/multi-controller/"
   section: workbook
   level: 1
+- title: "8. Oven temperature monitor and range alert"
+  url: "/workbook/oven-monitor/"
+  section: workbook
+  level: 1
 - title: "Workbook reference solutions"
   url: "/workbook/solutions/"
   section: workbook

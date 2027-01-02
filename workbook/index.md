@@ -25,7 +25,7 @@ Each project contains the functional requirements, equipment and wiring, observa
 5. [Device endurance tester]({{ '/workbook/endurance-tester/' | relative_url }}) — Run repeated output cycles locally, verify feedback and latch a fault.
 6. [Environmental monitoring station]({{ '/workbook/environment-station/' | relative_url }}) — Combine two analog inputs, adjustable sampling and local alerts with historical logs.
 7. [Multi-controller monitoring system]({{ '/workbook/multi-controller/' | relative_url }}) — Manage independent PinBridge sessions, identities and failures on a single host.
-8. Oven temperature monitor and range alert (planned) — Combine preheat recognition, temperature-range monitoring, fault handling and recovery.
+8. [Oven temperature monitor and range alert]({{ '/workbook/oven-monitor/' | relative_url }}) — Combine preheat recognition, temperature-range monitoring, fault handling and recovery.
 
 ## Reference solutions
 

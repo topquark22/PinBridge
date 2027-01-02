@@ -1,0 +1,23 @@
+digraph oven_monitor {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  idle [label="Idle\nExplicit arm required"];
+  preheat [label="Preheating\nNo low-range alert", fillcolor="#fff2cc"];
+  range [label="Ready / in range", fillcolor="#e6f3dc"];
+  low [label="Ready / low alarm", fillcolor="#fce9e5"];
+  high [label="Ready / high alarm", fillcolor="#fce9e5"];
+  qual [label="Independent validity gate\nInvalid / stale → fault indication\nRetain phase, suppress temperature", fillcolor="#f5f8fa", shape=note];
+  idle -> preheat [label="arm"];
+  preheat -> range [label="first valid sample ≥ target"];
+  range -> low [label="T < lower"];
+  range -> high [label="T > upper"];
+  low -> range [label="T ≥ lower + H\nif not high"];
+  high -> range [label="T ≤ upper - H\nif not low"];
+  low -> high [label="T > upper"];
+  high -> low [label="T < lower"];
+  range -> idle [label="disarm", style=dashed, constraint=false];
+  preheat -> idle [label="disarm", style=dashed, constraint=false];
+  {rank=same; low; high;}
+  qual -> range [style=dotted, dir=none, constraint=false];
+}

@@ -20,4 +20,4 @@ This site is the combined documentation for [PinBridge](https://github.com/topqu
 
 This documentation is being prepared for PinBridge {{ site.versions.firmware }}. PyPinBridge {{ site.versions.client }} is the released companion client. The two libraries have independent release versions. See the [compatibility matrix]({{ '/introduction/compatibility/' | relative_url }}) for what has actually been validated.
 
-The introductory material and user manual are available now. Tutorials, workbook exercises and consolidated reference chapters will be added in later stages; their outlines and current engineering references are already linked.
+The introductory material, user manual, tutorials and workbook are available now. Consolidated reference chapters will be added in a later stage; the current engineering references are already linked.

@@ -15,4 +15,4 @@ These are complete example implementations for comparison after attempting the [
 5. [Device endurance tester]({{ '/workbook/solutions/endurance-tester/' | relative_url }})
 6. [Environmental monitoring station]({{ '/workbook/solutions/environment-station/' | relative_url }})
 7. [Multi-controller monitoring system]({{ '/workbook/solutions/multi-controller/' | relative_url }})
-8. Oven temperature monitor and range alert (planned)
+8. [Oven temperature monitor and range alert]({{ '/workbook/solutions/oven-monitor/' | relative_url }})
