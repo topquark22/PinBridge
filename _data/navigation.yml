@@ -146,6 +146,10 @@
   url: "/workbook/environment-station/"
   section: workbook
   level: 1
+- title: "7. Multi-controller monitoring system"
+  url: "/workbook/multi-controller/"
+  section: workbook
+  level: 1
 - title: "Workbook reference solutions"
   url: "/workbook/solutions/"
   section: workbook

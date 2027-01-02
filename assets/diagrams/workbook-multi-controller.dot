@@ -1,0 +1,16 @@
+digraph multi_controller {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  a [label="Nano A\nMonitorA\nA0 + LED"];
+  b [label="Nano B\nMonitorB\nA0 + LED"];
+  wa [label="Worker A\nOwn session / retry"];
+  wb [label="Worker B\nOwn session / retry"];
+  ui [label="Host display\nLabelled data / faults", fillcolor="#deedf2"];
+  a -> wa [dir=both, label="USB port A"];
+  b -> wb [dir=both, label="USB port B"];
+  wa -> ui;
+  wb -> ui;
+  {rank=same; a; b;}
+  {rank=same; wa; wb;}
+}
