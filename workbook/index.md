@@ -23,7 +23,7 @@ Each project contains the functional requirements, equipment and wiring, observa
 3. [Light intensity logger]({{ '/workbook/light-logger/' | relative_url }}) — Calibrate a relative light sensor and record time-series data.
 4. [Traffic light simulator]({{ '/workbook/traffic-lights/' | relative_url }}) — Schedule mutually exclusive outputs and a latched pedestrian request without blocking.
 5. [Device endurance tester]({{ '/workbook/endurance-tester/' | relative_url }}) — Run repeated output cycles locally, verify feedback and latch a fault.
-6. Environmental monitoring station (planned) — Combine two analog inputs, adjustable sampling and local alerts with historical logs.
+6. [Environmental monitoring station]({{ '/workbook/environment-station/' | relative_url }}) — Combine two analog inputs, adjustable sampling and local alerts with historical logs.
 7. Multi-controller monitoring system (planned) — Manage independent PinBridge sessions, identities and failures on a single host.
 8. Oven temperature monitor and range alert (planned) — Combine preheat recognition, temperature-range monitoring, fault handling and recovery.
 

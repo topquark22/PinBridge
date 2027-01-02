@@ -1,0 +1,16 @@
+digraph environment_station {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  temp [label="TMP36\nAnalog temperature"];
+  light [label="LDR divider\nRelative light"];
+  nano [label="Nano\nPeriodic sampling\nIndependent hysteresis", fillcolor="#deedf2"];
+  lamps [label="Hot and dark LEDs\nLocal indication"];
+  host [label="Host\nConfiguration + CSV"];
+  temp -> nano [label="A0"];
+  light -> nano [label="A1"];
+  nano -> lamps [label="D3, D4"];
+  nano -> host [dir=both, label="USB / PinBridge"];
+  {rank=same; temp; light;}
+  {rank=same; lamps; host;}
+}

@@ -142,6 +142,10 @@
   url: "/workbook/endurance-tester/"
   section: workbook
   level: 1
+- title: "6. Environmental monitoring station"
+  url: "/workbook/environment-station/"
+  section: workbook
+  level: 1
 - title: "Workbook reference solutions"
   url: "/workbook/solutions/"
   section: workbook
