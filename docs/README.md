@@ -36,6 +36,7 @@ Generated files are not committed to the repository.
 
 ## Integration and development
 
+- [Versioning and compatibility](COMPATIBILITY.md)
 - [Wire protocol reference](PROTOCOL.md)
 - [Error codes and recovery](ERRORS.md)
 - [Architecture and execution model](ARCHITECTURE.md)

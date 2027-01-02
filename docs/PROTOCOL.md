@@ -6,7 +6,8 @@ This is the implemented PinBridge 1.2.1 wire profile for host
 implementations. It uses [SMP v2](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_protocol.html)
 and [CBOR](https://www.rfc-editor.org/rfc/rfc8949.html), not a separate
 ASCII command language. The longer [design specification](../design/PROTOCOL.md)
-provides rationale, CDDL and the intended compatibility policy.
+provides rationale and CDDL. See [Versioning and compatibility](COMPATIBILITY.md)
+for the independent library, protocol and application versions.
 
 The maps below use CBOR diagnostic notation; they are not JSON text
 sent to the Arduino. R and W in tables mean SMP READ and WRITE
@@ -123,6 +124,9 @@ returns error 5. Service version components are unsigned 16-bit
 integers. Architecture is informational, not a hardware pin profile;
 current code recognizes AVR, SAMD, ESP8266, ESP32, SILABS and unknown,
 but only the classic Nano is the initial hardware target.
+The `lib` field is informational; host and firmware release versions
+need not match. Explicit sketch identities are independent of `lib`;
+the default application version follows the library version.
 
 The example sid is a CBOR byte string of eight bytes, not a hexadecimal
 text string. Command 3 replaces the active session with the supplied

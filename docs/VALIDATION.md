@@ -43,9 +43,14 @@ test environment.
 | Firmware metadata regression | PASS: library reports 1.2.1; default application version matches library.properties |
 | BasicGPIO identity regression | PASS: current and simulated next firmware versions with BasicGPIO 1.0.0, and explicit legacy mapping |
 | Released PyPinBridge 1.1.0 installation | PASS: fresh PyPI virtual environment, imports, version and pip check |
+| Released PyPinBridge 1.1.0 native integration | PASS: all 4 integration tests against the 1.2.1 native fixture, using the installed PyPI package |
 
 The PyPI installation tests the already published Python distribution,
-not a distribution rebuilt from the development checkout. The simulated
+not a distribution rebuilt from the development checkout. The additional
+native integration run used the published package in a fresh Python
+3.12.16 virtual environment and the same firmware and integration test
+sources as above, with no local Python package checkout on the import path.
+See the [compatibility matrix](COMPATIBILITY.md). The simulated
 next firmware version is a client test fixture, not a tested release.
 
 The new BasicGPIO identity has not yet been exercised on a physical Nano.

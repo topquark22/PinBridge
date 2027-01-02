@@ -2,7 +2,7 @@
 
 **Status:** Interface v2.0 implemented; native, independent interoperability, AVR build and physical test results are recorded by release in [Validation](../docs/VALIDATION.md).
 
-**PinBridge interface release:** 2.0 (private service contracts; library release 1.1.0)
+**Private service contracts:** GPIO 2.0, metadata 2.0, named methods 1.0 (SMP v2; library releases are independent). See [Versioning and compatibility](../docs/COMPATIBILITY.md).
 
 This document specifies the wire interface between the PinBridge Arduino library and a host such as PyPinBridge. This revision supersedes the implemented v1.0 physical-pin GPIO contract with an explicitly registered, callback-based resource contract. It is an incompatible change to the private GPIO and metadata interfaces, not to SMP itself. A host must check the private service versions before using this interface; the former physical-pin contract is not implemented by this revision.
 
@@ -107,8 +107,8 @@ Read commands discover a device and its service contracts. Write command 3 estab
 
 | ID | Operation | Request map | Success response map |
 |---:|---|---|---|
-| 0 | read | `{}` | `{"arch":"AVR","lib":"1.1.0"}` |
-| 1 | read | `{}` | `{"app":"PinBridge","appver":"1.1.0"}` |
+| 0 | read | `{}` | `{"arch":"AVR","lib":"1.2.1"}` |
+| 1 | read | `{}` | `{"app":"PinBridge","appver":"1.2.1"}` (default) |
 | 2 | read | `{"group":64}` | `{"name":"org.pinbridge.gpio","major":2,"minor":0}` |
 | 3 | write | `{"sid": h'0123456789ABCDEF'}` | `{"sid": h'0123456789ABCDEF'}` |
 
@@ -118,7 +118,7 @@ The metadata contract is `org.pinbridge.metadata`, version 2.0. Command 2 retain
 
 Device information provides the architecture (`arch`, informational only) and library version. No board profile, profile revision, pin table, physical pin count or native pin numbers are part of the resource contract. The architecture string may be "unknown" where the build does not provide a recognized architecture. The sketch's application identity and version, together with resource names and capabilities, describe the interface relevant to a host. None of these fields identifies or authenticates a unique physical device.
 
-The `lib` version identifies the PinBridge library release. The application name/version are declared by the sketch. These are separate from the encoded SMP version and private service major/minor versions. A major-version mismatch shall be rejected unless explicitly supported. A host accepting a newer minor version shall use only its known compatible command and field semantics.
+The `lib` version identifies the PinBridge library release and is informational rather than a host library version requirement. The application name/version are declared by the sketch (defaulting to PinBridge and the firmware library version when not explicitly set). These are separate from the encoded SMP version and private service major/minor versions. A major-version mismatch shall be rejected unless explicitly supported. A host accepting a newer minor version shall use only its known compatible command and field semantics.
 
 Illustrative CDDL for the metadata payloads:
 

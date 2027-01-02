@@ -255,6 +255,8 @@ results, measured AVR footprints and outstanding tests, and
 
 - [User and developer documentation](docs/README.md) — installation, examples,
   Arduino API, GPIO providers, methods, services, protocol and testing.
+- [Versioning and compatibility](docs/COMPATIBILITY.md) — independent releases,
+  service contracts and qualified firmware/client/platform combinations.
 
 Design specifications and rationale:
 

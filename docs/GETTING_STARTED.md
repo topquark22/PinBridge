@@ -13,7 +13,9 @@
   based on upstream TinyCBOR v7.1).
 - A host computer, for example a Raspberry Pi or Windows PC, with a
   compatible SMP client. [PyPinBridge](https://github.com/topquark22/PyPinBridge)
-  is the companion Python library.
+  is the companion Python library; version 1.1.0 is the intended client
+  for PinBridge 1.2.1. Release numbers need not match. See the
+  [compatibility matrix](COMPATIBILITY.md).
 
 GPIOUtils is required only for the included Debounce example, not for
 PinBridge itself. No Raspberry Pi GPIO hardware or library is needed

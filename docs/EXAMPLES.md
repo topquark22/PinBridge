@@ -71,8 +71,9 @@ debounce algorithm.
 | led | LED_BUILTIN | Digital write |
 
 Application identity: BasicGPIO, version 1.0.0 (PinBridge 1.2.1 or later).
-This identity is independent of the library version. Earlier versions of
-this sketch report the default library identity, PinBridge 1.1.0.
+This identity is independent of the library version. The 1.1.0 and 1.2.0
+released versions of this sketch report the default library identity,
+PinBridge 1.1.0 (see [compatibility](COMPATIBILITY.md)).
 The resource name is button, not switch, and the built-in LED has no
 read, configure or release callback. The example configures the LED
 as OUTPUT but does not explicitly set an initial output level.

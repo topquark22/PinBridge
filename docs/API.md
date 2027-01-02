@@ -91,8 +91,9 @@ the current library version (1.2.1).
 Choose stable names and versions that describe the interface your
 sketch exposes. A client can use them to reject an incompatible
 sketch. They do not identify or authenticate an individual device.
-The application version, library release, SMP version and service
-contract versions are independent.
+Except for the default application identity, the application version,
+library release, SMP version and service contract versions are independent.
+See [Versioning and compatibility](COMPATIBILITY.md).
 
 ## Registration and lifetime
 
