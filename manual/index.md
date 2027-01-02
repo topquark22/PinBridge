@@ -4,7 +4,7 @@ permalink: /manual/
 section: manual
 ---
 
-The manual will take the reader from a first installation through the design and use of a complete PinBridge application. The chapter outline below establishes the reading order; individual chapters will be written later.
+The manual takes the reader from a first installation through the design and use of a complete PinBridge application. Read the chapters in order for a progressive introduction, or use the sidebar to look up an individual topic. The examples specify the sketch, identity and supported operations they require.
 
 ## Chapters
 
@@ -18,4 +18,4 @@ The manual will take the reader from a first installation through the design and
 - [Raspberry Pi integration]({{ '/manual/raspberry-pi/' | relative_url }}) — Map BCM and BOARD channels to remote resources and adapt compatible RPi.GPIO programs without using native Pi GPIO.
 - [Troubleshooting]({{ '/manual/troubleshooting/' | relative_url }}) — Isolate installation, serial, identity, capability and session errors; diagnose uncertain operations and hardware behavior.
 
-While the chapters are being prepared, the current [Arduino documentation](https://github.com/topquark22/PinBridge/blob/main/docs/README.md) and [Python documentation](https://github.com/topquark22/PyPinBridge/blob/main/docs/README.md) are available as implementation references.
+For precise implementation details, the current [Arduino documentation](https://github.com/topquark22/PinBridge/blob/main/docs/README.md) and [Python documentation](https://github.com/topquark22/PyPinBridge/blob/main/docs/README.md) are available as implementation references.
