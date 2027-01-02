@@ -122,6 +122,14 @@
   url: "/workbook/"
   section: workbook
   level: 0
+- title: "1. Reaction-time tester"
+  url: "/workbook/reaction-time/"
+  section: workbook
+  level: 1
+- title: "Workbook reference solutions"
+  url: "/workbook/solutions/"
+  section: workbook
+  level: 1
 - title: "Reference"
   url: "/reference/"
   section: reference

@@ -1,0 +1,18 @@
+---
+title: "Workbook reference solutions"
+permalink: /workbook/solutions/
+section: workbook
+---
+
+These are complete example implementations for comparison after attempting the [Workbook]({{ '/workbook/' | relative_url }}). They are not the only possible solutions. Review the exercise's requirements, wiring, limitations and acceptance tests before running its reference implementation. Do not interpret source syntax checks as hardware qualification.
+
+## Solutions
+
+1. [Reaction-time tester]({{ '/workbook/solutions/reaction-time/' | relative_url }})
+2. Electronic combination lock (planned)
+3. Light intensity logger (planned)
+4. Traffic light simulator (planned)
+5. Device endurance tester (planned)
+6. Environmental monitoring station (planned)
+7. Multi-controller monitoring system (planned)
+8. Oven temperature monitor and range alert (planned)

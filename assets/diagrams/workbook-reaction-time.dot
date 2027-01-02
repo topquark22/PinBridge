@@ -1,0 +1,17 @@
+digraph reaction_time {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  idle [label="Idle / previous outcome"];
+  wait [label="Waiting\nLED off"];
+  cue [label="Cue\nLED on", fillcolor="#fff2cc"];
+  early [label="False start"];
+  done [label="Completed\nLocal elapsed time"];
+  timeout [label="Timeout"];
+  idle -> wait [label="arm"];
+  wait -> early [label="press before cue"];
+  wait -> cue [label="delay elapsed"];
+  cue -> done [label="press"];
+  cue -> timeout [label="5 s elapsed"];
+  { rank=same; early; done; timeout; }
+}
