@@ -106,6 +106,10 @@
   url: "/tutorials/autonomous-control/"
   section: tutorials
   level: 1
+- title: "9. Define a custom SMP service"
+  url: "/tutorials/custom-smp-service/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
