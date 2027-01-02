@@ -541,7 +541,7 @@ int main() {
   number(exchange(bridge, wire, 0, 10, 2, joined({0xa1}, uintField("index", 5))), "group", 256);
   response = exchange(bridge, wire, 0, 65, 0, empty);
   stringValue(response, "arch", "AVR");
-  stringValue(response, "lib", "1.1.0");
+  stringValue(response, "lib", "1.2.1");
   CborMap device;
   assert(device.parse(response.data(), response.size()) && device.count() == 2);
   assert(!device.has("profile") && !device.has("rev"));
