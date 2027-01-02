@@ -45,6 +45,10 @@ be outstanding at a time.
 The Seeed Studio XIAO SAMD21, XIAO MG24, and LoLin NodeMCU ESP8266
 are planned portability targets, not currently supported boards.
 
+## [Online documentation](https://topquark22.github.io/PinBridge)
+
+Includes full user manual, tutorials, and workbooks.
+
 ## Installation
 
 1. Install Arduino IDE and the **Arduino AVR Boards** core.
@@ -78,10 +82,6 @@ Install the companion Python client from
 ```sh
 python -m pip install PyPinBridge
 ```
-
-## [Online documentation](https://topquark22.github.io/PinBridge)
-
-Includes full user manual, tutorials, and workbooks.
 
 ## Quick start
 
