@@ -94,6 +94,10 @@
   url: "/tutorials/analog-pwm/"
   section: tutorials
   level: 1
+- title: "6. Debounce a switch on the Arduino"
+  url: "/tutorials/debounced-switch/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook

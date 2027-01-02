@@ -19,7 +19,7 @@ For each tutorial, create a new sketch, select the correct Nano processor/bootlo
 3. [Read a push button]({{ '/tutorials/remote-button/' | relative_url }}) — Read an active-low input and mirror it to the LED.
 4. [Wrap a C++ object]({{ '/tutorials/object-state/' | relative_url }}) — Read and change sketch-owned state through validated methods.
 5. [Potentiometer and PWM]({{ '/tutorials/analog-pwm/' | relative_url }}) — Read an analog value and use it to control LED brightness.
-6. Debounce a switch on the Arduino (planned) — Use GPIOUtils to expose a stable switch input and count presses.
+6. [Debounce a switch on the Arduino]({{ '/tutorials/debounced-switch/' | relative_url }}) — Use GPIOUtils to expose a stable switch input and count presses.
 7. Migrate an RPi.GPIO program (planned) — Map logical Raspberry Pi GPIO numbers to named Arduino resources.
 8. Autonomous control with remote configuration (planned) — Keep timing and local control in the sketch; configure it from Python.
 9. Define a custom SMP service (planned) — Register a versioned group with command IDs and a typed client wrapper.
