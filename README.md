@@ -240,16 +240,16 @@ dependency on it, and can expose any application-defined callback.
 
 ## Development status and testing
 
-PinBridge is under active development. The revised architecture passes native
-framing, registry and full-controller regression tests, including malformed
-input handling, with TinyCBOR-Embedded. Physical Nano GPIO operation and
-Raspberry Pi client blink and input tests have been reported by the companion
-PyPinBridge project. A fresh Nano build after the dependency migration,
-full-controller linker footprint and worst-case stack usage remain to be
-verified.
+PinBridge is under active development. Version 1.1.0 passed native regression,
+AVR compilation and physical Nano GPIO, ADC, PWM, RPC, custom-service and
+recovery tests; version 1.2.0 was also compiled and tested in Thermon.
+The 1.2.1 development native regression suite passes, but AVR and physical
+acceptance have not yet been repeated for that version. Worst-case stack
+usage remains to be measured.
 
-See [tests/README.md](tests/README.md) for the native tests, Arduino CLI build
-scripts, and Nano smoke test.
+See the [validation record](docs/VALIDATION.md) for version-specific
+results, measured AVR footprints and outstanding tests, and
+[tests/README.md](tests/README.md) for the test runners.
 
 ## Documentation
 

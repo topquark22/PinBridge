@@ -4,7 +4,9 @@ The native tests cover transport/framing, SMP headers, bounded resource, method
 and application service registries, command routing, session-token state, and
 the full TinyCBOR-backed controller. The `examples/minimal` sketch exposes
 a fixed switch and LED; `examples/named_methods` demonstrates application RPC.
-The PinBridge library itself does not access GPIO.
+The PinBridge library itself does not access GPIO. See the
+[validation record](../docs/VALIDATION.md) for recorded test outcomes
+and their qualified versions.
 
 ## Native tests
 
@@ -74,10 +76,10 @@ appropriate for your board when uploading. The sketch prints a single
 PASS/FAIL result on the serial port at 115200 baud. It checks named registry registration/discovery and CRC logic and does not drive
 any general-purpose GPIO pin.
 
-This revised smoke test has not yet been compiled or uploaded on the real AVR
-toolchain. The design's memory budget and
-real-hardware capability tests remain outstanding. For the full controller,
-run the temporary dependency staging and Arduino CLI
+The foundation sketch compiled and passed on a physical Nano during
+1.1.0 acceptance. The detailed stack budget remains to be measured;
+repeat AVR and physical tests for new firmware releases. For the full
+controller, run the temporary dependency staging and Arduino CLI
 compile from the repository root:
 
 ```sh
@@ -103,8 +105,9 @@ arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 \
 ```
 
 The staged library is an unmodified copy of the TinyCBOR-Embedded Arduino
-package source and metadata. No source is vendored in PinBridge. The actual
-AVR compilation, linker footprint, stack margin, serial interoperability and
-hardware tests remain to be performed. The
+package source and metadata. No source is vendored in PinBridge. The
+1.1.0 AVR footprints and hardware/serial results are recorded in the
+[validation record](../docs/VALIDATION.md); repeat the applicable tests
+for a new release, including measurement of stack margin. The
 minimal sketch initializes its explicitly registered resources and is silent on startup; a host must send a framed SMP request
 (e.g. OS echo) to observe operation. Do not send ASCII test commands.

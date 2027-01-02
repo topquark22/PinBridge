@@ -1,6 +1,6 @@
 # PinBridge — SMP Protocol Profile
 
-**Status:** Interface v2.0 implemented; native tests pass, classic Nano build and hardware qualification pending.
+**Status:** Interface v2.0 implemented; native, independent interoperability, AVR build and physical test results are recorded by release in [Validation](../docs/VALIDATION.md).
 
 **PinBridge interface release:** 2.0 (private service contracts; library release 1.1.0)
 

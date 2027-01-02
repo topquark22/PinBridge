@@ -40,6 +40,7 @@ Generated files are not committed to the repository.
 - [Error codes and recovery](ERRORS.md)
 - [Architecture and execution model](ARCHITECTURE.md)
 - [Testing and hardware validation](TESTING.md)
+- [Validation record](VALIDATION.md) — recorded results and outstanding tests for both libraries
 
 For host-side installation, Python APIs and RPi.GPIO migration, see the
 [PyPinBridge documentation](https://github.com/topquark22/PyPinBridge/tree/main/docs).

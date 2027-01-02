@@ -6,6 +6,8 @@ PinBridge has native host regression tests, Arduino compile helpers
 and a local Nano smoke sketch. The companion PyPinBridge repository
 has independent SMP interoperability and physical hardware tests.
 See also the repository's [test runner notes](../tests/README.md).
+Recorded results for both repositories are consolidated in the
+[validation record](VALIDATION.md).
 
 ## Native firmware tests
 
@@ -162,16 +164,12 @@ and use native Python on Windows.
 
 ## Validation status and memory measurements
 
-The native suite passed after switching to the TinyCBOR-Embedded
-package (121 foundation packet-size vectors, 115 full-controller
-wire transactions and 10,000 malformed-input trials). Leak detection
-was unavailable in the restricted test environment; address and
-undefined-behaviour sanitizer instrumentation remained enabled.
-The companion project has reported successful physical Nano
-GPIO operation, Raspberry Pi public-client blink and BCM/BOARD
-facade blink/input tests. Those results are not a fresh AVR build
-or hardware validation of every configuration or of the renamed
-dependency package.
+See the [validation record](VALIDATION.md) for the authoritative
+version-specific automated, AVR compilation, physical hardware and
+Python installation results. PinBridge 1.1.0 passed AVR and physical
+acceptance with TinyCBOR-Embedded 1.0.0, and 1.2.0 was compiled and
+tested in Thermon. The 1.2.1 development regression tests passed;
+its AVR and physical acceptance have not yet been repeated.
 
 For a particular firmware release and sketch, record:
 
@@ -187,6 +185,7 @@ For a particular firmware release and sketch, record:
 Static SRAM figures alone do not establish stack bounds. TinyCBOR's
 [AVR correctness and stack analysis](https://github.com/topquark22/TinyCBOR-Embedded/blob/main/design/AVR_CORRECTNESS.md)
 is relevant to its codec, but it is not a total application or
-PinBridge stack measurement. The final full-controller footprint,
-stack margin and post-dependency-migration Nano build should be
-revalidated with the actual AVR toolchain and target sketch.
+PinBridge stack measurement. Historical AVR footprints are recorded
+in the [validation record](VALIDATION.md); remeasure the current
+full-controller footprint and stack margin with the actual AVR
+toolchain and target sketch.

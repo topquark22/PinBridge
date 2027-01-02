@@ -1,6 +1,6 @@
 # PinBridge — Board Profiles and Platform Portability
 
-**Status:** Draft, for review before implementation. No hardware or memory measurements have yet been performed.
+**Status:** Historical design draft. The planning budgets below are not measured values; later classic Nano builds and physical test results are recorded by release in [Validation](../docs/VALIDATION.md).
 
 **Resource architecture revision:** The v2.0 contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) eliminates the PinBridge board GPIO profile and platform GPIO backend. The physical pin tables and GPIO backend/ownership rules below describe the prior v1.0 design; they are not part of v2.0 discovery or dispatch. They may be useful as hardware reference material for sketch-defined providers. Transport portability and MCU resource budgets remain relevant.
 

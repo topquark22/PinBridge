@@ -1,6 +1,6 @@
 # PinBridge — Application Service Architecture
 
-**Status:** Resource, named method and custom service registration implemented; hardware qualification pending.
+**Status:** Resource, named method and custom service registration implemented; native and physical acceptance results are recorded by release in [Validation](../docs/VALIDATION.md).
 
 **Resource architecture revision:** The v2.0 contract in [PROTOCOL.md](PROTOCOL.md) and [ARDUINO_API.md](ARDUINO_API.md) replaces the physical-pin GPIO service with explicitly registered named resources (group 64) and adds individual named application methods (group 66). Custom application service registration and dispatch remain available. All hardware ownership and cleanup belong to the sketch.
 

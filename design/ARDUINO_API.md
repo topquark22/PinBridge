@@ -1,6 +1,6 @@
 # PinBridge — Arduino Public API
 
-**Status:** Resource-based interface v2.0 implemented; native tests pass, classic Nano build and hardware qualification pending. This API supersedes the former physical-pin API.
+**Status:** Resource-based interface v2.0 implemented; native regression, classic Nano compilation and physical acceptance results are recorded by release in [Validation](../docs/VALIDATION.md). This API supersedes the former physical-pin API.
 
 This document specifies the proposed Arduino-facing C++ interface for the PinBridge library, a small SMP-compatible server with discoverable services. It complements [REQUIREMENTS.md](REQUIREMENTS.md) and [PROTOCOL.md](PROTOCOL.md). The declarations and sketches below illustrate the proposed API; they are not implementation code.
 
