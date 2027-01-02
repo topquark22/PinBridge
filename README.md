@@ -48,18 +48,28 @@ are planned portability targets, not currently supported boards.
 ## Installation
 
 1. Install Arduino IDE and the **Arduino AVR Boards** core.
-2. Install this repository as an Arduino library, either by cloning it into
-   your sketchbook's `libraries/PinBridge` directory or by installing its ZIP
-   using **Sketch > Include Library > Add .ZIP Library**.
-3. Install [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded)
-   (Arduino package version 1.0.0, based on upstream TinyCBOR v7.1) in the
-   same way, in your sketchbook's `libraries/TinyCBOR-Embedded` directory.
-   PinBridge declares this minimum version in `library.properties`. Until the
-   dependency is available in Arduino Library Manager, install it manually.
+2. Open **Library Manager** (Sketch > Include Library > Manage Libraries),
+   search for **PinBridge** by Geoffrey T. Falk, and install the desired
+   released version.
+3. When prompted, install the required dependency
+   [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded)
+   (Arduino package version 1.0.0 or a compatible newer release). If it
+   is not already installed as a dependency, install it via Library Manager.
    Its default AUTO configuration selects MINIMAL on the classic Nano; no
    staging script or manual CMake build is needed.
 4. Select **Arduino Nano** in the IDE, choose the processor/bootloader and
    serial port appropriate to your board, and compile and upload the example.
+
+With Arduino CLI and the AVR core installed, the equivalent library
+installation is:
+
+```sh
+arduino-cli lib update-index
+arduino-cli lib install PinBridge
+```
+
+For development checkouts, ZIP installation or versions not yet indexed
+by Library Manager, see [Installation and first connection](docs/GETTING_STARTED.md).
 
 Install the companion Python client from
 [PyPI](https://pypi.org/project/PyPinBridge/) on the host computer

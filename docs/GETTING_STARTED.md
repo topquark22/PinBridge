@@ -22,10 +22,54 @@ not currently qualified PinBridge boards.
 
 ## Install the Arduino libraries
 
-Use Arduino IDE's Preferences to find your sketchbook directory. Clone
-the repositories into its libraries subdirectory, or use
-**Sketch > Include Library > Add .ZIP Library** with ZIPs downloaded from
-the respective repositories.
+### Arduino IDE (recommended)
+
+1. Open Boards Manager and install **Arduino AVR Boards**.
+2. Open Library Manager (**Sketch > Include Library > Manage Libraries**,
+   or the Library Manager icon in Arduino IDE 2).
+3. Search for **PinBridge** by Geoffrey T. Falk, select the desired
+   released version and click Install.
+4. Accept the prompt to install dependencies. PinBridge requires
+   **TinyCBOR-Embedded** 1.0.0 or a compatible newer release. If it is not
+   already installed, search for TinyCBOR-Embedded in Library Manager
+   and install it.
+
+No Git checkout is required. Use the documentation for the version
+you install, from the [GitHub releases](https://github.com/topquark22/PinBridge/releases).
+This guide describes PinBridge 1.2.1; a new release may take time to
+appear in Library Manager. To try an unreleased or not-yet-indexed
+version, use the manual installation below.
+
+### Arduino CLI
+
+If needed, install the AVR core first:
+
+```sh
+arduino-cli core update-index
+arduino-cli core install arduino:avr
+```
+
+Install PinBridge and its declared dependency:
+
+```sh
+arduino-cli lib update-index
+arduino-cli lib install PinBridge
+```
+
+These commands install the latest indexed release by default. To
+select a particular indexed release, use the `PinBridge@VERSION`
+form, for example `arduino-cli lib install PinBridge@1.2.1` once
+that version is indexed.
+
+### Manual installation and development checkouts
+
+For an unindexed release, download the source ZIPs for the desired
+PinBridge and compatible TinyCBOR-Embedded versions and use
+**Sketch > Include Library > Add .ZIP Library** for each library.
+For development, use Arduino IDE's Preferences to find your sketchbook
+directory and clone the repositories into its libraries subdirectory.
+If switching from Library Manager to manual installation, remove or
+move the existing installed copies first to avoid duplicate libraries.
 
 For example, in Cygwin on Windows (substitute your sketchbook path):
 
@@ -60,13 +104,13 @@ PinBridge's library.properties declares:
 depends=TinyCBOR-Embedded (>=1.0.0)
 ```
 
-Install TinyCBOR-Embedded manually while it is not available in Arduino
-Library Manager. Remove old, duplicate TinyCBOR libraries from the
-sketchbook's libraries directory (move them elsewhere if you want to keep
-them). The old fork and the new dependency are not interchangeable.
+Remove old, duplicate TinyCBOR libraries from the sketchbook's libraries
+directory (move them elsewhere if you want to keep them). The old fork
+and the new dependency are not interchangeable.
 No generated headers, CMake build or staging script is needed for a
 normal Arduino installation. Keep the default AUTO profile of
-TinyCBOR-Embedded on the Nano, which selects MINIMAL.
+TinyCBOR-Embedded on the Nano, which selects MINIMAL. For advanced
+build settings, see [Configuration](CONFIGURATION.md).
 
 ## Upload the Minimal example
 
@@ -95,13 +139,16 @@ framed SMP request is received; there is no ASCII command prompt.
 
 Install PyPinBridge using its
 [installation instructions](https://github.com/topquark22/PyPinBridge/blob/main/docs/GETTING_STARTED.md).
-For example, in the PyPinBridge checkout on Linux or Raspberry Pi OS:
+For example, on Linux or Raspberry Pi OS, in a directory of your choice:
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
+python -m pip install PyPinBridge
 ```
+
+The client is published on [PyPI](https://pypi.org/project/PyPinBridge/);
+you do not need the PyPinBridge repository to use the Python API.
 
 Python 3.11 or later is required. On Raspberry Pi OS, use a virtual
 environment instead of installing into the externally managed system
@@ -110,17 +157,10 @@ the client. Cygwin is fine for Git and the firmware build scripts.
 
 Choose the port that actually appears for your Nano: for example COM3
 on Windows or /dev/ttyUSB0 or /dev/ttyACM0 on Linux. The port can change
-after reconnecting the cable. From the PyPinBridge checkout:
-
-```sh
-python tests/blink.py --port /dev/ttyUSB0
-```
-
-This requests five visible blinks of the LED marked L and leaves it off
-on normal completion. Confirm the physical LED, not the power or serial
-activity LEDs. Replace the example port with the real one.
-
-Equivalently, use the public client interface:
+after reconnecting the cable. Substitute your actual port in the
+following Python program, which uses the public client interface.
+Save it as a Python file and run it with the interpreter in which
+PyPinBridge was installed:
 
 ```python
 from time import sleep
@@ -135,6 +175,19 @@ with PinBridge(port="/dev/ttyUSB0",
     bridge.arduino.digitalWrite("led", 0)
     print(bridge.arduino.digitalRead("switch"))
 ```
+
+Confirm the physical LED marked L, not the power or serial activity
+LEDs. For a five-blink hardware test, download the source archive of
+the [PyPinBridge release](https://github.com/topquark22/PyPinBridge/releases)
+matching your installed Python package, extract it and run from its
+root (or from a development checkout):
+
+```sh
+python tests/blink.py --port /dev/ttyUSB0
+```
+
+Replace the example port with the real one. This test leaves the LED
+off on normal completion.
 
 The client handles SMP framing, synchronization, service discovery and
 session establishment. The names led and switch are defined by the

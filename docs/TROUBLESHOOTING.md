@@ -12,7 +12,8 @@ is missing, verify the installation layout from
 TinyCBOR-Embedded package 1.0.0 or a compatible newer release; the original
 tinycbor fork or a staged old C core is not the correct dependency.
 
-- Use the checkout of TinyCBOR-Embedded that contains src/TinyCBOREmbedded.h.
+- Install TinyCBOR-Embedded through Library Manager or use a compatible
+  manual installation containing src/TinyCBOREmbedded.h.
 - Confirm each library has library.properties and src directly under its
   installed library directory; avoid an extra nested directory.
 - Move old or duplicate TinyCBOR libraries outside the sketchbook's
