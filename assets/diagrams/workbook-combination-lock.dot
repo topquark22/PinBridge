@@ -1,0 +1,14 @@
+digraph combination_lock {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  locked [label="Locked\nCollect four symbols"];
+  unlocked [label="Unlocked\nLED on", fillcolor="#e6f3dc"];
+  lockout [label="Lockout\nIgnore inputs", fillcolor="#fff2cc"];
+  locked -> unlocked [label="correct"];
+  locked -> lockout [label="third failure"];
+  locked -> locked [label="other failure\nclear attempt"];
+  unlocked -> locked [label="after 3 s"];
+  lockout -> locked [label="after 10 s"];
+  { rank=same; unlocked; lockout; }
+}

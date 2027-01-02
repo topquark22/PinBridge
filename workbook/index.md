@@ -19,7 +19,7 @@ Each project contains the functional requirements, equipment and wiring, observa
 ## Projects
 
 1. [Reaction-time tester]({{ '/workbook/reaction-time/' | relative_url }}) — Measure a physical response locally and analyze a series of trials on the host.
-2. Electronic combination lock (planned) — Implement a local input state machine, timeout and remotely configurable combination.
+2. [Electronic combination lock]({{ '/workbook/combination-lock/' | relative_url }}) — Implement a local input state machine, timeout and remotely configurable combination.
 3. Light intensity logger (planned) — Calibrate a relative light sensor and record time-series data.
 4. Traffic light simulator (planned) — Schedule mutually exclusive outputs and a latched pedestrian request without blocking.
 5. Device endurance tester (planned) — Run repeated output cycles locally, verify feedback and latch a fault.

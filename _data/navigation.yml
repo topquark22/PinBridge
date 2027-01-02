@@ -126,6 +126,10 @@
   url: "/workbook/reaction-time/"
   section: workbook
   level: 1
+- title: "2. Electronic combination lock"
+  url: "/workbook/combination-lock/"
+  section: workbook
+  level: 1
 - title: "Workbook reference solutions"
   url: "/workbook/solutions/"
   section: workbook
