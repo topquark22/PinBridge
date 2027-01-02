@@ -6,8 +6,6 @@ The initial hardware target is the classic Arduino Nano (ATmega328P).
 The sketch owns the hardware; the host sees only the interface that the
 sketch explicitly registers.
 
-```
-
 ## [Online documentation](https://topquark22.github.io/PinBridge)
 
 Includes full user manual, tutorials, and workbooks.
