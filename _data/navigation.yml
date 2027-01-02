@@ -114,6 +114,10 @@
   url: "/tutorials/session-recovery/"
   section: tutorials
   level: 1
+- title: "11. Remote temperature monitor"
+  url: "/tutorials/temperature-monitor/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
