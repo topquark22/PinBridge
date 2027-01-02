@@ -86,6 +86,10 @@
   url: "/tutorials/remote-button/"
   section: tutorials
   level: 1
+- title: "4. Wrap a C++ object"
+  url: "/tutorials/object-state/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
