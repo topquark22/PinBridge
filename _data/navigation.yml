@@ -82,6 +82,10 @@
   url: "/tutorials/remote-led/"
   section: tutorials
   level: 1
+- title: "3. Read a push button"
+  url: "/tutorials/remote-button/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook

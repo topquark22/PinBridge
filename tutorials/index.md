@@ -16,7 +16,7 @@ For each tutorial, create a new sketch, select the correct Nano processor/bootlo
 
 1. [Call a C++ function from Python]({{ '/tutorials/first-rpc/' | relative_url }}) — Invoke an ordinary Arduino function with keyword arguments and receive a result.
 2. [Control an LED from the host]({{ '/tutorials/remote-led/' | relative_url }}) — Expose a fixed digital output and blink it from Python.
-3. Read a push button (planned) — Read an active-low input and mirror it to the LED.
+3. [Read a push button]({{ '/tutorials/remote-button/' | relative_url }}) — Read an active-low input and mirror it to the LED.
 4. Wrap a C++ object (planned) — Read and change sketch-owned state through validated methods.
 5. Potentiometer and PWM (planned) — Read an analog value and use it to control LED brightness.
 6. Debounce a switch on the Arduino (planned) — Use GPIOUtils to expose a stable switch input and count presses.
