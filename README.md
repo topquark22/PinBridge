@@ -79,6 +79,8 @@ Install the companion Python client from
 python -m pip install PyPinBridge
 ```
 
+## [Online documentation](https://topquark22.github.io/PinBridge)
+
 ## Quick start
 
 ### Remote procedure calls (RPC)
