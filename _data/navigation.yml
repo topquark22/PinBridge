@@ -90,6 +90,10 @@
   url: "/tutorials/object-state/"
   section: tutorials
   level: 1
+- title: "5. Potentiometer and PWM"
+  url: "/tutorials/analog-pwm/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
