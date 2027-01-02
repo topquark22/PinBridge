@@ -78,6 +78,10 @@
   url: "/tutorials/first-rpc/"
   section: tutorials
   level: 1
+- title: "2. Control an LED from the host"
+  url: "/tutorials/remote-led/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
