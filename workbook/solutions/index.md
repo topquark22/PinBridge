@@ -10,7 +10,7 @@ These are complete example implementations for comparison after attempting the [
 
 1. [Reaction-time tester]({{ '/workbook/solutions/reaction-time/' | relative_url }})
 2. [Electronic combination lock]({{ '/workbook/solutions/combination-lock/' | relative_url }})
-3. Light intensity logger (planned)
+3. [Light intensity logger]({{ '/workbook/solutions/light-logger/' | relative_url }})
 4. Traffic light simulator (planned)
 5. Device endurance tester (planned)
 6. Environmental monitoring station (planned)

@@ -1,0 +1,14 @@
+digraph light_logger {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  vcc [label="Nano 5V", shape=ellipse, fillcolor="#ffffff"];
+  ldr [label="Photoresistor\nLDR"];
+  tap [label="Divider junction", shape=ellipse];
+  res [label="10 kΩ resistor"];
+  gnd [label="Nano GND", shape=ellipse, fillcolor="#ffffff"];
+  adc [label="A0\nADC input"];
+  vcc -> ldr -> tap -> res -> gnd [dir=none];
+  tap -> adc [dir=none];
+  {rank=same; tap; adc;}
+}
