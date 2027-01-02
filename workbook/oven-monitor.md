@@ -84,6 +84,30 @@ Use **synthetic measurements first**; these tests specify state transitions, not
 
 Add a separate acknowledgement indication, a host chart with an event log, a configurable dwell time before declaring ready, or optional LCD/radio input with stale-frame detection. A radio version must validate freshness and fail distinctly when remote readings stop. Reuse Thermon's tested measurement and alarm components where appropriate.
 
+### OvenMon: portable, persistent workflow monitor (advanced)
+
+Extend the project into a headless instrument that can be configured over USB, disconnected from the computer and powered independently in the kitchen, with temperature and alert status reported over radio to a compatible receiver in the study. OvenMon is a planned example in the Thermon repository; follow its [implementation plan](https://github.com/topquark22/Thermon/blob/features/ovenmon/design/OVENMON_PLAN.md). The original exercise and reference solution remain the starting point.
+
+- Reuse Thermon's acquisition, alarm, history and radio components through a shared Arduino library, without requiring an LCD.
+- Store a bounded collection of versioned alert/workflow configurations in EEPROM. Create a revision, explicitly activate it by revision number, and support rollback. Validate stored data and protect the previous active revision against interrupted writes.
+- Define a declarative workflow on the Python host and compile it into a compact local state machine: preheating until the first valid reading reaches the target, then monitoring the permitted range with hysteresis. The Arduino must execute the transition without a connected computer.
+- For this extension only, restore the explicitly activated configuration after power-up and restart its workflow from the initial state. An already-hot oven may immediately advance to monitoring after the first valid sample. Do not restore transient temperature, extrema or alarm state. With no valid active configuration, remain idle. The base exercise's reset-to-idle requirements (O01 and O12) are unchanged.
+- Report workflow phase, readiness, alert reason and sensor/communication faults to the study-side receiver; keep ordinary Thermo55 temperature polling compatible. Temperature-only packets cannot convey the workflow state.
+
+Additional acceptance tests (use synthetic readings and bench testing first):
+
+| ID | Input or procedure | Expected result |
+|---|---|---|
+| OX01 | Create two revisions, activate one, disconnect USB and power-cycle | Selected revision restores and monitoring starts locally without the host |
+| OX02 | During battery-powered preheat, feed the target followed by low/high excursions | Ready event, then range alerts and hysteresis recovery appear at the receiver |
+| OX03 | Interrupt a configuration write or supply invalid stored data | No partial revision is accepted; previous valid activation is preserved where possible, otherwise remain idle with a diagnostic |
+| OX04 | Activate the earlier revision and restart | Earlier configuration restores; runtime state starts afresh |
+| OX05 | Interrupt sensor or radio communication | Fault or stale status is distinguishable from normal monitoring; recovery does not silently change the active revision |
+
+Hints: keep the EEPROM format version distinct from user configuration revision IDs. Persist configuration rather than every state transition; validate the compiled workflow again on the device. Measure flash, SRAM, EEPROM usage and battery endurance. Use a suitable portable supply and keep all electronics and batteries outside the oven.
+
+The extension is under development; the reference solution below implements the base exercise, not the persistent OvenMon variant.
+
 
 ## Reference solution
 
