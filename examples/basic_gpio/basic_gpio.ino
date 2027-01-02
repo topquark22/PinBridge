@@ -25,7 +25,8 @@ void setup() {
   button.begin();
   pinMode(LED_BUILTIN, OUTPUT);
 
-  ready = bridge.registerResource(buttonResource)
+  ready = bridge.setApplicationInfo("BasicGPIO", "1.0.0")
+       && bridge.registerResource(buttonResource)
        && bridge.registerResource(ledResource)
        && bridge.begin();
 }

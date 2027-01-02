@@ -38,7 +38,9 @@ example sketches. It links the real
 controller and Minimal into the native test executable. It exercises
 framed wire transactions, registered GPIO and method behavior,
 metadata, sessions, custom services, invalid requests, reply
-validation and malformed-input trials. No GPIO hardware is accessed.
+validation and malformed-input trials. It checks the reported library
+version and default application version against library.properties.
+No GPIO hardware is accessed.
 The native builds can use CC/CXX environment overrides where applicable.
 
 These scripts are intended for a host toolchain with sanitizer

@@ -7,7 +7,7 @@
 - A classic Arduino Nano with an ATmega328P and a USB serial connection.
 - Arduino IDE with the Arduino AVR Boards core installed (or Arduino CLI
   with that core).
-- PinBridge 1.1.0 and
+- PinBridge 1.2.1 and
   [TinyCBOR-Embedded](https://github.com/topquark22/TinyCBOR-Embedded)
   Arduino package version 1.0.0 or a compatible newer release (1.0.0 is
   based on upstream TinyCBOR v7.1).

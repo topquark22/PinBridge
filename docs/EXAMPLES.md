@@ -70,7 +70,9 @@ debounce algorithm.
 | button | Debounced Nano D2 input | Digital read |
 | led | LED_BUILTIN | Digital write |
 
-The sketch leaves the default application identity (PinBridge, 1.1.0).
+Application identity: BasicGPIO, version 1.0.0 (PinBridge 1.2.1 or later).
+This identity is independent of the library version. Earlier versions of
+this sketch report the default library identity, PinBridge 1.1.0.
 The resource name is button, not switch, and the built-in LED has no
 read, configure or release callback. The example configures the LED
 as OUTPUT but does not explicitly set an initial output level.
@@ -78,8 +80,8 @@ as OUTPUT but does not explicitly set an initial output level.
 ```python
 from pypinbridge import PinBridge
 
-with PinBridge(port="COM3", expected_app="PinBridge",
-               expected_appver="1.1.0") as bridge:
+with PinBridge(port="COM3", expected_app="BasicGPIO",
+               expected_appver="1.0.0") as bridge:
     print(bridge.arduino.digitalRead("button"))
     bridge.arduino.digitalWrite("led", 0)
 ```
@@ -251,7 +253,8 @@ companion repository's test:
 python tests/rpi_gpio.py --port /dev/ttyUSB0
 ```
 
-For basic_gpio, add --sketch basic_gpio. Add --check-input to exercise
+For basic_gpio, add --sketch basic_gpio (or --sketch basic_gpio_legacy
+for the earlier sketch). Add --check-input to exercise
 switch/button press and release in both numbering modes. See
 [PyPinBridge's RPi.GPIO guide](https://github.com/topquark22/PyPinBridge/blob/main/docs/RPI_GPIO.md)
 for supported operations, configuration and cleanup semantics.

@@ -2,7 +2,7 @@
 
 [Documentation index](README.md)
 
-This is the implemented PinBridge 1.1.0 wire profile for host
+This is the implemented PinBridge 1.2.1 wire profile for host
 implementations. It uses [SMP v2](https://docs.zephyrproject.org/latest/services/device_mgmt/smp_protocol.html)
 and [CBOR](https://www.rfc-editor.org/rfc/rfc8949.html), not a separate
 ASCII command language. The longer [design specification](../design/PROTOCOL.md)
@@ -112,8 +112,8 @@ All metadata commands are session-independent.
 
 | ID | Op | Request | Successful response |
 |---:|---|---|---|
-| 0 | R | `{}` | `{"arch":"AVR","lib":"1.1.0"}` |
-| 1 | R | `{}` | `{"app":"PinBridge","appver":"1.1.0"}` (default) |
+| 0 | R | `{}` | `{"arch":"AVR","lib":"1.2.1"}` |
+| 1 | R | `{}` | `{"app":"PinBridge","appver":"1.2.1"}` (default) |
 | 2 | R | `{"group":64}` | `{"name":"org.pinbridge.gpio","major":2,"minor":0}` |
 | 3 | W | `{"sid":h'0123456789ABCDEF'}` | `{"sid":h'0123456789ABCDEF'}` |
 

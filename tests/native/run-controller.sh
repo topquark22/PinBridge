@@ -6,6 +6,11 @@ if [[ $# != 1 ]]; then
   exit 2
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
+firmware_version=$(sed -n 's/^version=//p' "$root/library.properties" | tr -d '\r')
+if [[ -z $firmware_version ]]; then
+  echo "Missing version in library.properties" >&2
+  exit 2
+fi
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 bash "$root/tests/stage-tinycbor.sh" "$1" "$build/TinyCBOR-Embedded"
@@ -27,7 +32,7 @@ cppflags=(-std=c++11 -Wall -Wextra -Werror -pedantic "${flags[@]}"
 for sketch in configurable_gpio analog_gpio custom_service; do
   "${CXX:-g++}" "${cppflags[@]}" -x c++ -c "$root/examples/$sketch/$sketch.ino" -o "$build/$sketch.o"
 done
-"${CXX:-g++}" "${cppflags[@]}" -no-pie \
+"${CXX:-g++}" "${cppflags[@]}" "-DPINBRIDGE_EXPECTED_VERSION=\"$firmware_version\"" -no-pie \
   "$root/tests/native/test_controller.cpp" "$root"/src/*.cpp "$root"/src/detail/*.cpp \
   "${objects[@]}" "$build/minimal.o" -o "$build/test_controller"
 "$build/test_controller"

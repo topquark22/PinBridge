@@ -500,6 +500,9 @@ int main() {
 
   // No built-in GPIO or method service exists without explicit registration.
   assert(bridge.begin());
+  const Bytes defaultApp = exchange(bridge, wire, 0, 65, 1, empty);
+  stringValue(defaultApp, "app", "PinBridge");
+  stringValue(defaultApp, "appver", PINBRIDGE_EXPECTED_VERSION);
   number(exchange(bridge, wire, 0, 10, 0, empty), "count", 3);
   number(exchange(bridge, wire, 0, 64, 0, empty), "rc", 8);
   number(exchange(bridge, wire, 0, 66, 0, empty), "rc", 8);
@@ -541,7 +544,7 @@ int main() {
   number(exchange(bridge, wire, 0, 10, 2, joined({0xa1}, uintField("index", 5))), "group", 256);
   response = exchange(bridge, wire, 0, 65, 0, empty);
   stringValue(response, "arch", "AVR");
-  stringValue(response, "lib", "1.2.1");
+  stringValue(response, "lib", PINBRIDGE_EXPECTED_VERSION);
   CborMap device;
   assert(device.parse(response.data(), response.size()) && device.count() == 2);
   assert(!device.has("profile") && !device.has("rev"));
