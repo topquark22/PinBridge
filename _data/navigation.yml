@@ -98,6 +98,10 @@
   url: "/tutorials/debounced-switch/"
   section: tutorials
   level: 1
+- title: "7. Migrate an RPi.GPIO program"
+  url: "/tutorials/rpi-gpio-migration/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
