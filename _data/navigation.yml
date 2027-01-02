@@ -102,6 +102,10 @@
   url: "/tutorials/rpi-gpio-migration/"
   section: tutorials
   level: 1
+- title: "8. Autonomous control with remote configuration"
+  url: "/tutorials/autonomous-control/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
