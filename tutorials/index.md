@@ -4,13 +4,24 @@ permalink: /tutorials/
 section: tutorials
 ---
 
-The tutorials will be guided, end-to-end projects combining a sketch, a host application, wiring where necessary, and observable checks. The following sequence is planned:
+These eleven hands-on projects introduce PinBridge and PyPinBridge in increasing order of sophistication. Each is a complete bench project with an Arduino sketch, host program, wiring instructions where needed, expected results and experiments. Start at the beginning if you are new to PinBridge; the chapters build on the concepts, not on a shared installation of one particular sketch.
 
-- First connection and a remote LED blink.
-- Reading a debounced switch.
-- Configuring a GPIO resource and reading an analog signal.
-- Calling a sketch method and returning a value via RPC.
-- Defining and consuming a custom SMP service.
-- Migrating a compatible Raspberry Pi GPIO application.
+## Before starting
 
-Individual tutorials are not yet written. In the meantime, the [Arduino example sketches](https://github.com/topquark22/PinBridge/tree/main/examples) and [paired Python examples](https://github.com/topquark22/PyPinBridge/tree/main/examples) are useful starting points.
+Use the classic Arduino Nano (ATmega328P) and USB data cable as the reference hardware. Follow [Installation]({{ '/manual/installation/' | relative_url }}) to install PinBridge and TinyCBOR-Embedded on the Arduino side and PyPinBridge in a Python virtual environment. See [Compatibility]({{ '/introduction/compatibility/' | relative_url }}) for the current qualification status; the documentation tracks firmware {{ site.versions.firmware }} ({{ site.versions.firmware_status }}) and client {{ site.versions.client }}.
+
+For each tutorial, create a new sketch, select the correct Nano processor/bootloader and serial port, verify and upload it, and close Serial Monitor before opening Python. Change the program's PORT to the actual device. Disconnect USB power while changing wiring; these projects are low-voltage bench experiments, not mains or safety-critical controllers.
+
+## Projects
+
+1. [Call a C++ function from Python]({{ '/tutorials/first-rpc/' | relative_url }}) — Invoke an ordinary Arduino function with keyword arguments and receive a result.
+2. Control an LED from the host (planned) — Expose a fixed digital output and blink it from Python.
+3. Read a push button (planned) — Read an active-low input and mirror it to the LED.
+4. Wrap a C++ object (planned) — Read and change sketch-owned state through validated methods.
+5. Potentiometer and PWM (planned) — Read an analog value and use it to control LED brightness.
+6. Debounce a switch on the Arduino (planned) — Use GPIOUtils to expose a stable switch input and count presses.
+7. Migrate an RPi.GPIO program (planned) — Map logical Raspberry Pi GPIO numbers to named Arduino resources.
+8. Autonomous control with remote configuration (planned) — Keep timing and local control in the sketch; configure it from Python.
+9. Define a custom SMP service (planned) — Register a versioned group with command IDs and a typed client wrapper.
+10. Recover from a disconnect or reset (planned) — Reopen the connection, obtain new handles and reconcile state.
+11. Remote temperature monitor (planned) — Combine local sampling, a configurable temperature alarm and host monitoring.

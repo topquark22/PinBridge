@@ -74,6 +74,10 @@
   url: "/tutorials/"
   section: tutorials
   level: 0
+- title: "1. Call a C++ function from Python"
+  url: "/tutorials/first-rpc/"
+  section: tutorials
+  level: 1
 - title: "Workbook"
   url: "/workbook/"
   section: workbook
