@@ -1,0 +1,14 @@
+<details class="sidebar-menu" open>
+  <summary>Contents</summary>
+  <nav aria-label="Documentation contents">
+    <ul class="nav-list">
+      {% for item in site.data.navigation %}
+        {% if item.level == 0 or item.section == page.section %}
+          <li class="nav-item {% if item.level == 1 %}nav-child{% else %}nav-section{% endif %}">
+            <a href="{{ item.url | relative_url }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ item.title | escape }}</a>
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </nav>
+</details>

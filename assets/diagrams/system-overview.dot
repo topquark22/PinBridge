@@ -1,0 +1,32 @@
+digraph system_overview {
+  graph [rankdir=TB, newrank=true, bgcolor="transparent", pad=0.24, nodesep=1.45, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.22,0.14"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.6, arrowsize=0.75];
+
+  subgraph cluster_host {
+    label="Host computer";
+    style="rounded,filled";
+    fillcolor="#f5f8fa";
+    color="#b8cbd3";
+    margin=18;
+    app [label="Python application\nUI · data · automation", fillcolor="#ffffff"];
+    client [label="PyPinBridge\nClient API + session"];
+    app -> client [dir=both, label=" API "];
+  }
+
+  subgraph cluster_controller {
+    label="Arduino controller";
+    style="rounded,filled";
+    fillcolor="#f5f8fa";
+    color="#b8cbd3";
+    margin=18;
+    firmware [label="PinBridge\nServices + dispatch", fillcolor="#deedf2"];
+    sketch [label="Application sketch\nGPIO · methods · custom services", fillcolor="#ffffff"];
+    hardware [label="Sensors · outputs · hardware", fillcolor="#ffffff"];
+    firmware -> sketch [dir=both, label=" callbacks "];
+    sketch -> hardware [dir=both, label=" local control "];
+  }
+
+  { rank=same; client; firmware; }
+  client -> firmware [dir=both, label=" USB serial\n SMP v2 / CBOR ", color="#176786", penwidth=2.2, constraint=false];
+}

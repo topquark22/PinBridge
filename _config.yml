@@ -1,0 +1,22 @@
+title: PinBridge Documentation
+description: User manual, tutorials and technical reference for PinBridge and PyPinBridge.
+url: https://topquark22.github.io
+baseurl: /PinBridge
+lang: en
+markdown: kramdown
+kramdown:
+  input: GFM
+highlighter: rouge
+versions:
+  firmware: "1.2.1"
+  firmware_status: "in preparation"
+  client: "1.1.0"
+  client_status: "released"
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: default
+exclude:
+  - CONTRIBUTING.md

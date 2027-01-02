@@ -1,0 +1,26 @@
+{% assign navigation = site.data.navigation %}
+{% assign previous = nil %}
+{% assign next = nil %}
+{% for item in navigation %}
+  {% if item.url == page.url %}
+    {% unless forloop.first %}
+      {% assign previous_index = forloop.index0 | minus: 1 %}
+      {% assign previous = navigation[previous_index] %}
+    {% endunless %}
+    {% unless forloop.last %}
+      {% assign next_index = forloop.index0 | plus: 1 %}
+      {% assign next = navigation[next_index] %}
+    {% endunless %}
+    {% break %}
+  {% endif %}
+{% endfor %}
+{% if previous or next %}
+<nav class="chapter-navigation" aria-label="Chapter navigation">
+  {% if previous %}
+    <a class="previous" rel="prev" href="{{ previous.url | relative_url }}"><span>Previous</span><strong>{{ previous.title | escape }}</strong></a>
+  {% endif %}
+  {% if next %}
+    <a class="next" rel="next" href="{{ next.url | relative_url }}"><span>Next</span><strong>{{ next.title | escape }}</strong></a>
+  {% endif %}
+</nav>
+{% endif %}

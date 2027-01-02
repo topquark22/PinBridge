@@ -1,0 +1,46 @@
+digraph protocol_stack {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.36, ranksep=0.44, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=12, margin="0.2,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=10, penwidth=1.5, arrowsize=0.7];
+
+  subgraph cluster_host {
+    label="Host: Python";
+    style="rounded,filled";
+    color="#b8cbd3";
+    fillcolor="#f5f8fa";
+    margin=16;
+    application [label="Python application", fillcolor="#ffffff"];
+    gpio [label="Named GPIO\nArduino / RPi.GPIO"];
+    rpc [label="Named methods\nRPC"];
+    service [label="Custom service\nlookup + call"];
+    client [label="PyPinBridge: discovery, validation, session, request encoding", fillcolor="#deedf2"];
+    { rank=same; gpio; rpc; service; }
+    application -> {gpio rpc service} [dir=both];
+    {gpio rpc service} -> client [dir=both];
+  }
+
+  wire [label="USB serial  ·  SMP v2 framing and envelope  ·  CBOR payload", fillcolor="#123041", fontcolor="#ffffff", color="#123041"];
+
+  subgraph cluster_mcu {
+    label="Controller: Arduino";
+    labelloc=b;
+    style="rounded,filled";
+    color="#b8cbd3";
+    fillcolor="#f5f8fa";
+    margin=16;
+    dispatcher [label="PinBridge: frame decode, session validation, dispatch", fillcolor="#deedf2"];
+    meta [label="Metadata\n65"];
+    resource [label="Named GPIO\n64"];
+    method [label="Named methods\n66"];
+    custom [label="Custom groups\n256–65535"];
+    sketch [label="Sketch-registered handlers / providers", fillcolor="#ffffff"];
+    hardware [label="Sketch-owned pins, peripherals and state", fillcolor="#ffffff"];
+    { rank=same; meta; resource; method; custom; }
+    dispatcher -> {meta resource method custom} [dir=both];
+    {resource method custom} -> sketch [dir=both];
+    sketch -> hardware [dir=both];
+  }
+
+  client -> wire [dir=both];
+  wire -> dispatcher [dir=both];
+}

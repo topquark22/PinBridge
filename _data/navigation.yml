@@ -1,0 +1,84 @@
+- title: "Home"
+  url: "/"
+  section: home
+  level: 0
+- title: "Introduction"
+  url: "/introduction/"
+  section: introduction
+  level: 0
+- title: "System overview"
+  url: "/introduction/overview/"
+  section: introduction
+  level: 1
+- title: "Components"
+  url: "/introduction/components/"
+  section: introduction
+  level: 1
+- title: "System architecture"
+  url: "/introduction/architecture/"
+  section: introduction
+  level: 1
+- title: "Versioning policy"
+  url: "/introduction/versioning/"
+  section: introduction
+  level: 1
+- title: "Compatibility"
+  url: "/introduction/compatibility/"
+  section: introduction
+  level: 1
+- title: "Terminology"
+  url: "/introduction/terminology/"
+  section: introduction
+  level: 1
+- title: "User manual"
+  url: "/manual/"
+  section: manual
+  level: 0
+- title: "Installation"
+  url: "/manual/installation/"
+  section: manual
+  level: 1
+- title: "Configuration"
+  url: "/manual/configuration/"
+  section: manual
+  level: 1
+- title: "Communication"
+  url: "/manual/communication/"
+  section: manual
+  level: 1
+- title: "Named GPIO resources"
+  url: "/manual/gpio/"
+  section: manual
+  level: 1
+- title: "Named methods"
+  url: "/manual/methods/"
+  section: manual
+  level: 1
+- title: "Remote procedure calls"
+  url: "/manual/rpc/"
+  section: manual
+  level: 1
+- title: "Custom services"
+  url: "/manual/custom-services/"
+  section: manual
+  level: 1
+- title: "Raspberry Pi integration"
+  url: "/manual/raspberry-pi/"
+  section: manual
+  level: 1
+- title: "Troubleshooting"
+  url: "/manual/troubleshooting/"
+  section: manual
+  level: 1
+- title: "Tutorials"
+  url: "/tutorials/"
+  section: tutorials
+  level: 0
+- title: "Workbook"
+  url: "/workbook/"
+  section: workbook
+  level: 0
+- title: "Reference"
+  url: "/reference/"
+  section: reference
+  level: 0
