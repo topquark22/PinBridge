@@ -1,0 +1,16 @@
+digraph endurance_tester {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  output [label="Nano D4\nDigital test output"];
+  led [label="330 Ω + LED\nTo GND"];
+  r [label="1 kΩ series resistor"];
+  switch [label="SPST fault switch\nClosed for normal test"];
+  tap [label="D5 feedback junction", shape=ellipse];
+  pulldown [label="10 kΩ pull-down"];
+  gnd [label="Nano GND", shape=ellipse];
+  output -> led [dir=none];
+  output -> r -> switch -> tap -> pulldown -> gnd [dir=none];
+  led -> gnd [dir=none];
+  {rank=same; r; led; }
+}

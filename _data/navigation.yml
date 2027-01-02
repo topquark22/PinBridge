@@ -138,6 +138,10 @@
   url: "/workbook/traffic-lights/"
   section: workbook
   level: 1
+- title: "5. Device endurance tester"
+  url: "/workbook/endurance-tester/"
+  section: workbook
+  level: 1
 - title: "Workbook reference solutions"
   url: "/workbook/solutions/"
   section: workbook

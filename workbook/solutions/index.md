@@ -12,7 +12,7 @@ These are complete example implementations for comparison after attempting the [
 2. [Electronic combination lock]({{ '/workbook/solutions/combination-lock/' | relative_url }})
 3. [Light intensity logger]({{ '/workbook/solutions/light-logger/' | relative_url }})
 4. [Traffic light simulator]({{ '/workbook/solutions/traffic-lights/' | relative_url }})
-5. Device endurance tester (planned)
+5. [Device endurance tester]({{ '/workbook/solutions/endurance-tester/' | relative_url }})
 6. Environmental monitoring station (planned)
 7. Multi-controller monitoring system (planned)
 8. Oven temperature monitor and range alert (planned)
