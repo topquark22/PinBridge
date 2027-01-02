@@ -134,6 +134,10 @@
   url: "/workbook/light-logger/"
   section: workbook
   level: 1
+- title: "4. Traffic light simulator"
+  url: "/workbook/traffic-lights/"
+  section: workbook
+  level: 1
 - title: "Workbook reference solutions"
   url: "/workbook/solutions/"
   section: workbook

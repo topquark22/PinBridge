@@ -1,0 +1,13 @@
+digraph traffic_lights {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.24, nodesep=0.4, ranksep=0.55, fontname="Helvetica", fontsize=14];
+  node [shape=box, style="rounded,filled", color="#86a7b4", fillcolor="#edf5f7", fontcolor="#172b3a", fontname="Helvetica", fontsize=13, margin="0.18,0.12"];
+  edge [color="#39788e", fontcolor="#315c6d", fontname="Helvetica", fontsize=11, penwidth=1.5, arrowsize=0.75];
+  green [label="Vehicle green\nWalk off\nMinimum green", fillcolor="#e6f3dc"];
+  amber [label="Vehicle amber\nWalk off\n2 seconds", fillcolor="#fff2cc"];
+  walk [label="Vehicle red\nWalk on\n5 seconds", fillcolor="#fce9e5"];
+  red [label="Vehicle red\nWalk off\n1 second", fillcolor="#fce9e5"];
+  green -> amber [label="request and min time"];
+  amber -> walk [label="2 s"];
+  walk -> red [label="5 s"];
+  red -> green [label="1 s"];
+}
